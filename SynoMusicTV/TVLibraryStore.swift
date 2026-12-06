@@ -11,31 +11,49 @@ final class TVLibraryStore: ObservableObject {
     @Published private(set) var songs: [Song] = []
     @Published private(set) var libraries: [MusicLibrary] = []
     @Published private(set) var isLoading = false
+    @Published private(set) var isConnecting = false
     @Published private(set) var isDemo = false
     @Published var error: String?
     private var generation = UUID()
+    private var connectionGeneration = UUID()
+    private var loadTask: Task<Void, Never>?
 
     /// 登录成功后才保存配置和密码，过期的异步请求不会覆盖后来选择的音乐源。
-    func connect(_ profile: ServerProfile, password: String, otp: String = "", servers: ServerStore, playlists: PlaylistStore) async {
-        let request = UUID(); generation = request; isLoading = true; error = nil
-        defer { if generation == request { isLoading = false } }
+    @discardableResult
+    func connect(_ profile: ServerProfile, password: String, otp: String = "", servers: ServerStore, playlists: PlaylistStore) async -> Bool {
+        let request = UUID(); connectionGeneration = request; isConnecting = true; error = nil
+        defer { if connectionGeneration == request { isConnecting = false } }
         do {
             let credential = password.isEmpty ? servers.password(for: profile) ?? "" : password
             let result = try await MusicProviderLoginHelper.login(profile: profile, password: credential, otp: otp.isEmpty ? nil : otp)
-            guard generation == request else { await result.musicClient.logout(); return }
+            guard connectionGeneration == request, !Task.isCancelled else { await result.musicClient.logout(); return false }
+            let available = try await result.musicClient.loadLibraries()
+            guard connectionGeneration == request, !Task.isCancelled else { await result.musicClient.logout(); return false }
             if !credential.isEmpty { try servers.savePassword(credential, for: result.profile) }
             servers.upsert(result.profile); servers.setActive(result.profile)
+            loadTask?.cancel(); generation = UUID()
             client = result.musicClient; isDemo = false
             playlists.setActiveScope(for: result.profile)
             albums = []; artists = []; songs = []; recentAlbums = []
-            libraries = try await result.musicClient.loadLibraries()
-            await load(request: request)
-        } catch { if generation == request { self.error = error.localizedDescription } }
+            libraries = available; isLoading = true
+            let loadRequest = generation
+            loadTask = Task { [weak self] in
+                guard let self else { return }
+                await self.load(request: loadRequest)
+                if self.generation == loadRequest { self.isLoading = false }
+            }
+            return true
+        } catch { if connectionGeneration == request && !Task.isCancelled { self.error = error.localizedDescription } }
+        return false
     }
+
+    /// 退出登录表单后忽略尚未完成的认证，已连接的资料库继续可用。
+    func cancelConnection() { connectionGeneration = UUID(); isConnecting = false }
 
     /// 刷新所选音乐源，同时保留已有内容供短暂网络错误时继续浏览。
     func refresh() async {
         guard !isDemo, client != nil else { return }
+        loadTask?.cancel()
         let request = UUID(); generation = request; isLoading = true; error = nil
         await load(request: request)
         if generation == request { isLoading = false }
@@ -43,7 +61,7 @@ final class TVLibraryStore: ObservableObject {
 
     /// 移除当前服务器时一并清理会话和可浏览资料，不让旧连接在后台继续生效。
     func disconnect() async {
-        generation = UUID(); let previous = client; client = nil; isDemo = false
+        cancelConnection(); loadTask?.cancel(); generation = UUID(); let previous = client; client = nil; isDemo = false
         albums = []; recentAlbums = []; artists = []; songs = []; libraries = []; error = nil; isLoading = false
         await previous?.logout()
     }
@@ -53,12 +71,12 @@ final class TVLibraryStore: ObservableObject {
         guard let client else { return }
         do {
             let snapshot = try await client.loadHomeSnapshot()
-            guard generation == request else { return }
+            guard generation == request, !Task.isCancelled else { return }
             recentAlbums = snapshot.recentAlbums; albums = snapshot.albums; artists = snapshot.artists
             var allSongs: [Song] = [], seen = Set<String>(), offset = 0
             while !Task.isCancelled {
                 let page = try await client.listSongs(limit: 500, offset: offset, sortBy: "title", sortDirection: "ASC")
-                guard generation == request else { return }
+                guard generation == request, !Task.isCancelled else { return }
                 let added = page.filter { seen.insert($0.id).inserted }
                 allSongs += added; songs = allSongs
                 if page.count < 500 || added.isEmpty { break }
@@ -68,26 +86,28 @@ final class TVLibraryStore: ObservableObject {
             offset = 0
             while !Task.isCancelled {
                 let page = try await client.listAlbums(limit: 500, offset: offset, sortBy: "name", sortDirection: "ASC")
-                guard generation == request else { return }
+                guard generation == request, !Task.isCancelled else { return }
                 let added = page.filter { albumIDs.insert($0.id).inserted }; allAlbums += added
                 if page.count < 500 || added.isEmpty { break }; offset += page.count
             }
+            guard generation == request, !Task.isCancelled else { return }
             albums = allAlbums
             var allArtists: [Artist] = [], artistIDs = Set<String>()
             offset = 0
             while !Task.isCancelled {
                 let page = try await client.listArtists(limit: 500, offset: offset)
-                guard generation == request else { return }
+                guard generation == request, !Task.isCancelled else { return }
                 let added = page.filter { artistIDs.insert($0.id).inserted }; allArtists += added
                 if page.count < 500 || added.isEmpty { break }; offset += page.count
             }
+            guard generation == request, !Task.isCancelled else { return }
             artists = allArtists
-        } catch { if generation == request { self.error = error.localizedDescription } }
+        } catch { if generation == request && !Task.isCancelled { self.error = error.localizedDescription } }
     }
 
     /// 没有真实服务器时仍可明确体验原创演示资料；所有用户都可进入和离开。
     func useDemo(playlists: PlaylistStore) {
-        generation = UUID(); client = nil; isDemo = true; isLoading = false; error = nil
+        cancelConnection(); loadTask?.cancel(); generation = UUID(); client = nil; isDemo = true; isLoading = false; error = nil; libraries = []
         songs = DemoMode.albums.flatMap { album in DemoMode.songs.prefix(3).enumerated().map { index, template in
             Song(id: "tv-demo-\(album.id)-\(index)", title: template.title, album: album.name, artist: album.displayArtist, albumArtist: album.artist, genre: "Ambient", composer: nil, trackNumber: index + 1, discNumber: 1, year: 2026, duration: 30, bitrate: nil, codec: "WAV", filesize: nil, path: nil, rating: template.rating)
         } }

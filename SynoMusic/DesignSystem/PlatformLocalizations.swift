@@ -6,6 +6,11 @@ extension L10n {
     static let platformAdditions: [String: [String: String]] = {
         let languages = ["en", "zh-Hant", "ja", "ko", "de", "fr"]
         let rows: [[String]] = [
+            ["首页", "Home", "首頁", "ホーム", "홈", "Start", "Accueil"],
+            ["继续聆听", "Continue listening", "繼續聆聽", "再生を続ける", "이어서 듣기", "Weiterhören", "Continuer l’écoute"],
+            ["播放专辑", "Play album", "播放專輯", "アルバムを再生", "앨범 재생", "Album abspielen", "Lire l’album"],
+            ["偏好与关于", "Preferences & about", "偏好與關於", "環境設定と情報", "환경설정 및 정보", "Einstellungen & Infos", "Préférences et infos"],
+            ["按左右键调整播放进度", "Press left or right to seek", "按左右鍵調整播放進度", "左右ボタンで再生位置を調整", "좌우 버튼으로 재생 위치 조정", "Mit Links/Rechts spulen", "Appuyez à gauche ou à droite pour avancer"],
             ["共享歌曲", "Shared songs", "共享歌曲", "共有曲", "공유 곡", "Geteilte Titel", "Titres partagés"],
             ["你的音乐，你的空间。", "Your music. Your space.", "你的音樂，你的空間。", "あなたの音楽、あなたの空間。", "나의 음악, 나의 공간.", "Deine Musik. Dein Raum.", "Votre musique. Votre espace."],
             ["演示资料库", "Demo library", "示範資料庫", "デモライブラリ", "데모 보관함", "Demo-Mediathek", "Bibliothèque de démo"],

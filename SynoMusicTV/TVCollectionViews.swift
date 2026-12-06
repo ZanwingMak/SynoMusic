@@ -110,7 +110,7 @@ struct TVDestination: View {
                     HStack(spacing: 24) {
                         if !visibleTracks.isEmpty {
                             Button { playback.play(visibleTracks) } label: { Label("播放全部".t, systemImage: "play.fill") }
-                            Button { playback.play(visibleTracks.shuffled()) } label: { Label("随机播放".t, systemImage: "shuffle") }
+                            Button { playback.play(visibleTracks, shuffled: true) } label: { Label("随机播放".t, systemImage: "shuffle") }
                         }
                         if case .playlist(let id) = route, let playlist = playlists.playlist(id), !playlist.isBuiltin {
                             Button("重命名".t) { name = playlist.name; editingName = true }

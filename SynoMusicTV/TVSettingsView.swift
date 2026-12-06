@@ -14,27 +14,59 @@ struct TVSettingsView: View {
     @State private var deleting: ServerProfile?
     @State private var legalLink: TVPublicLink?
     @State private var showDeveloperApps = false
+    @State private var section = "source"
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
                 TVHeading(title: "设置".t, subtitle: "SynoMusic for Apple TV")
+                Picker("设置".t, selection: $section) {
+                    Text("音乐源".t).tag("source")
+                    Text("播放".t).tag("playback")
+                    Text("偏好与关于".t).tag("about")
+                }.pickerStyle(.segmented).padding(.bottom, 12)
+                Group {
+                    if section == "source" { sourceSettings }
+                    else if section == "playback" { playbackSettings }
+                    else { appSettings }
+                }
+            }.frame(maxWidth: 1400, alignment: .leading).padding(.horizontal, 64).padding(.bottom, 60).frame(maxWidth: .infinity)
+        }.scrollClipDisabled()
+        .sheet(isPresented: $addServer) { TVServerEditor().tvControls() }
+        .sheet(isPresented: $showDeveloperApps) { DeveloperAppsView().tvControls() }
+        .sheet(item: $editing) { TVServerEditor(profile: $0).tvControls() }
+        .sheet(item: $legalLink) { link in VStack(spacing: 32) { Text(link.title.t).font(.title); TVQRCode(text: link.address).frame(width: 300, height: 300); Text(link.address).font(.system(size: 24)); Text("用手机扫描二维码打开".t).foregroundStyle(.secondary); Button("完成".t) { legalLink = nil } }.padding(60).tvControls() }
+        .confirmationDialog("移除服务器".t, isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+            Button("移除".t, role: .destructive) { if let profile = deleting { if library.client?.profile.id == profile.id { Task { await library.disconnect() } }; servers.remove(profile) }; deleting = nil }
+            Button("取消".t, role: .cancel) { deleting = nil }
+        }
+    }
+
+    private var sourceSettings: some View {
+        VStack(alignment: .leading, spacing: 24) {
                 Text("服务器".t).font(.title2.bold())
                 ForEach(servers.profiles) { profile in
-                    Button { Task { await library.connect(profile, password: "", servers: servers, playlists: playlists) } } label: {
+                    HStack(spacing: 24) {
+                    Button {
+                        if servers.password(for: profile) == nil { editing = profile }
+                        else { Task { await library.connect(profile, password: "", servers: servers, playlists: playlists) } }
+                    } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 8) { Text(profile.name).font(.system(size: 27, weight: .semibold)); Text(profile.displayURL).font(.system(size: 20)).foregroundStyle(.secondary) }
                             Spacer()
                             if library.client?.profile.id == profile.id { Image(systemName: "checkmark.circle.fill").foregroundStyle(TVStyle.accent) }
                         }.padding(12).foregroundStyle(.white)
-                    }.buttonStyle(TVCardStyle()).disabled(library.isLoading)
+                    }.buttonStyle(TVCardStyle()).disabled(library.isConnecting)
                         .contextMenu { Button("编辑".t) { editing = profile }; Button("移除".t, role: .destructive) { deleting = profile } }
+                    Button { editing = profile } label: { Image(systemName: "pencil") }.accessibilityLabel("编辑服务器".t)
+                        .disabled(library.isConnecting)
+                    }
                 }
                 HStack(spacing: 28) {
                     Button("添加服务器".t) { addServer = true }
                     Button("刷新资料库".t) { Task { await library.refresh() } }.disabled(library.client == nil || library.isLoading)
                     Button("体验演示资料库".t) { library.useDemo(playlists: playlists) }
                 }
-                if library.isLoading { ProgressView("正在连接...".t) }
+                if library.isConnecting { ProgressView("正在连接...".t) }
                 if let error = library.error { Text(error).foregroundStyle(.orange).font(.system(size: 23)) }
                 if library.libraries.count > 1, let profile = library.client?.profile {
                     Picker("音乐库".t, selection: Binding(get: { profile.musicLibraryID ?? library.libraries.first?.id ?? "" }, set: { id in
@@ -42,7 +74,11 @@ struct TVSettingsView: View {
                         Task { await library.connect(next, password: "", servers: servers, playlists: playlists) }
                     })) { ForEach(library.libraries) { Text($0.name).tag($0.id) } }
                 }
-                Divider().padding(.vertical, 10)
+        }.focusSection()
+    }
+
+    private var playbackSettings: some View {
+        VStack(alignment: .leading, spacing: 26) {
                 Text("播放".t).font(.title2.bold())
                 Picker("音质".t, selection: $playback.quality) { ForEach(AudioQuality.allCases) { Text($0.titleKey.t).tag($0) } }
                     .onChange(of: playback.quality) { _, quality in UserDefaults.standard.set(quality.rawValue, forKey: "tv.quality") }
@@ -51,7 +87,11 @@ struct TVSettingsView: View {
                 Picker("睡眠定时".t, selection: Binding(get: { playback.sleepMinutes }, set: { playback.sleep(after: $0) })) { Text("关闭".t).tag(0); ForEach([15, 30, 60, 90], id: \.self) { Text("\($0) " + "分钟".t).tag($0) } }
                 Toggle("在线歌词".t, isOn: $playback.onlineLyrics).onChange(of: playback.onlineLyrics) { _, value in UserDefaults.standard.set(value, forKey: "tv.onlineLyrics") }
                 Text("缺少歌词时查询 LRCLIB，仅发送歌曲资料，不发送服务器凭据。".t).font(.system(size: 20)).foregroundStyle(.secondary)
-                Divider().padding(.vertical, 10)
+        }.focusSection()
+    }
+
+    private var appSettings: some View {
+        VStack(alignment: .leading, spacing: 26) {
                 Picker("语言".t, selection: $language.current) { ForEach(AppLanguage.allCases) { Text($0.localizedTitle).tag($0) } }
                 HStack(spacing: 28) {
                     Button("官网".t) { legalLink = TVPublicLink(title: "官网", address: "https://zanwingmak.github.io/SynoMusic/") }
@@ -63,16 +103,7 @@ struct TVSettingsView: View {
                     Label("更多作品".t, systemImage: "square.stack.3d.up")
                 }
                 Text("SynoMusic · " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.7.1")).font(.system(size: 18)).foregroundStyle(.tertiary)
-            }.frame(maxWidth: 1400, alignment: .leading).padding(.horizontal, 64).padding(.bottom, 60).frame(maxWidth: .infinity)
-        }.scrollClipDisabled()
-        .sheet(isPresented: $addServer) { TVServerEditor().tvControls() }
-        .sheet(isPresented: $showDeveloperApps) { DeveloperAppsView().tvControls() }
-        .sheet(item: $editing) { TVServerEditor(profile: $0).tvControls() }
-        .sheet(item: $legalLink) { link in VStack(spacing: 32) { Text(link.title.t).font(.title); TVQRCode(text: link.address).frame(width: 300, height: 300); Text(link.address).font(.system(size: 24)); Text("用手机扫描二维码打开".t).foregroundStyle(.secondary); Button("完成".t) { legalLink = nil } }.padding(60).tvControls() }
-        .confirmationDialog("移除服务器".t, isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
-            Button("移除".t, role: .destructive) { if let profile = deleting { if library.client?.profile.id == profile.id { Task { await library.disconnect() } }; servers.remove(profile) }; deleting = nil }
-            Button("取消".t, role: .cancel) { deleting = nil }
-        }
+        }.focusSection()
     }
 }
 
@@ -127,11 +158,11 @@ struct TVServerEditor: View {
                 }
                 TVServerField(title: "音乐库 ID / 共享路径（可选）".t, text: $libraryID).frame(height: 72)
                 Toggle("信任自签名证书".t, isOn: $trustCertificate)
-                if library.isLoading { ProgressView("正在连接...".t) }
+                if library.isConnecting { ProgressView("正在连接...".t) }
                 if let message = error ?? library.error { Text(message).font(.system(size: 23)).foregroundStyle(.orange) }
                 HStack(spacing: 28) {
-                    Button("连接".t) { Task { await connect() } }.disabled(library.isLoading || address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && quickConnect.isEmpty)
-                    Button("取消".t) { dismiss() }.disabled(library.isLoading)
+                    Button("连接".t) { Task { await connect() } }.disabled(library.isConnecting || address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && quickConnect.isEmpty)
+                    Button("取消".t) { library.cancelConnection(); dismiss() }
                 }
             }.frame(maxWidth: 1150, alignment: .leading).padding(70).frame(maxWidth: .infinity)
         }
@@ -139,6 +170,7 @@ struct TVServerEditor: View {
             guard let profile else { return }
             provider = profile.providerType; name = profile.name; address = "\(profile.scheme.rawValue)://\(profile.host):\(profile.port)"; username = profile.username; quickConnect = profile.quickConnectID; libraryID = profile.musicLibraryID ?? ""; trustCertificate = profile.ignoreInvalidCertificate
         }
+        .onDisappear { library.cancelConnection() }
         .sheet(isPresented: $showPlex) { TVPlexLinkView().tvControls() }
     }
 
@@ -156,8 +188,7 @@ struct TVServerEditor: View {
         let displayName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let host = usesQC ? quickConnect : components?.host ?? ""
         let next = ServerProfile(id: profile?.id ?? UUID(), providerType: provider, name: displayName.isEmpty ? host : displayName, scheme: usesQC ? .https : scheme, host: host, port: usesQC ? 5001 : port, username: username, ignoreInvalidCertificate: trustCertificate, isQuickConnect: usesQC, quickConnectID: quickConnect, musicLibraryID: path?.isEmpty == false ? path : nil)
-        await library.connect(next, password: password, otp: otp, servers: servers, playlists: playlists)
-        if library.client?.profile.id == next.id && library.error == nil { dismiss() }
+        if await library.connect(next, password: password, otp: otp, servers: servers, playlists: playlists) { dismiss() }
     }
 }
 
@@ -198,7 +229,7 @@ private struct TVPlexLinkView: View {
             ForEach(server.connections) { connection in
                 Button("\(server.name) · \(connection.labelKey.t)") {
                     Task { await connect(account: account, server: server, connection: connection) }
-                }.disabled(library.isLoading)
+                }.disabled(library.isConnecting)
             }
         }
     }
@@ -208,8 +239,7 @@ private struct TVPlexLinkView: View {
         let base = ServerProfile(providerType: .plex, name: server.name, host: connection.host, port: connection.port, username: account.username)
         let profile = PlexAccountService.makeProfile(from: base, account: account, server: server, connection: connection)
         let credential = PlexAccountService.makeCredential(accountToken: account.authToken, serverToken: server.token)
-        await library.connect(profile, password: credential, servers: servers, playlists: playlists)
-        if library.error == nil { dismiss() }
+        if await library.connect(profile, password: credential, servers: servers, playlists: playlists) { dismiss() }
     }
 
     /// PIN 轮询随页面销毁取消，并尊重官方返回的过期时间。
