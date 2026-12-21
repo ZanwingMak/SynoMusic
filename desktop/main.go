@@ -37,6 +37,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	mygo.App.OnWillQuit(func(*mygo.QuitEvent) { service.stopCovers() })
 	mygo.Bind(service)
 	mygo.Protocol.Handle("music", http.HandlerFunc(service.serveMedia))
 	mygo.App.WhenReady(func() {

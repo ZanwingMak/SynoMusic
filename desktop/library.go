@@ -279,6 +279,10 @@ func (c *libraryClient) doJSONRequest(method, path string, params url.Values, pa
 
 // openMedia 保留流式传输与 Range，遇到过期的 Audio Station 会话时重新认证一次。
 func (c *libraryClient) openMedia(ctx context.Context, song Song, artwork bool, byteRange string) (*http.Response, error) {
+	return c.openMediaConditional(ctx, song, artwork, byteRange, "")
+}
+
+func (c *libraryClient) openMediaConditional(ctx context.Context, song Song, artwork bool, byteRange, etag string) (*http.Response, error) {
 	client := *c.http
 	client.Timeout = 0
 	for attempt := 0; attempt < 2; attempt++ {
@@ -288,6 +292,9 @@ func (c *libraryClient) openMedia(ctx context.Context, song Song, artwork bool, 
 			return nil, err
 		}
 		req = req.WithContext(ctx)
+		if etag != "" {
+			req.Header.Set("If-None-Match", etag)
+		}
 		if byteRange != "" {
 			req.Header.Set("Range", byteRange)
 		}
@@ -454,6 +461,7 @@ func (c *libraryClient) mapSong(v map[string]any) Song {
 		song.ID = c.profile.ID + ":" + str(v["id"])
 		song.Path = str(v["id"])
 		song.LibraryPath = str(v["path"])
+		song.FileSize = int64(number(audio["filesize"]))
 		song.Composer = str(tag["composer"])
 		if raw := obj(additional["song_rating"])["rating"]; raw != nil {
 			score := int(number(raw))

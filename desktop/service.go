@@ -48,6 +48,7 @@ type Song struct {
 	Composer      string   `json:"composer,omitempty"`
 	StationRating *int     `json:"stationRating,omitempty"`
 	LibraryPath   string   `json:"libraryPath,omitempty"`
+	FileSize      int64    `json:"fileSize,omitempty"`
 	Duration      float64  `json:"duration"`
 	Track         int      `json:"trackNumber"`
 	Codec         string   `json:"codec"`
@@ -101,6 +102,7 @@ type Service struct {
 	state         State
 	dir           string
 	clients       map[string]*libraryClient
+	covers        map[string]*coverCache
 	songs         map[string]Song
 	lyricsRetryAt time.Time
 }
@@ -252,6 +254,7 @@ func (s *Service) SaveProfile(p Profile, password string, otp string, remember b
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.pendingOTP, p.ID)
+	s.stopCoversLocked(p.ID)
 	s.clients[p.ID] = client
 	s.clearSignOutLocked(p.ID)
 	found := false
@@ -281,6 +284,7 @@ func (s *Service) RemoveProfile(id string) error {
 	}
 	s.state.Profiles = result
 	s.clearSignOutLocked(id)
+	s.stopCoversLocked(id)
 	delete(s.clients, id)
 	delete(s.pendingOTP, id)
 	_ = keyring.Delete(dsmDeviceService, id)
@@ -321,6 +325,7 @@ func (s *Service) SignOut(id string) (bool, error) {
 		return false, err
 	}
 	c := s.clients[id]
+	s.stopCoversLocked(id)
 	delete(s.clients, id)
 	delete(s.pendingOTP, id)
 	_ = keyring.Delete(dsmDeviceService, id)
@@ -415,6 +420,7 @@ func (s *Service) Songs(profileID string) ([]Song, error) {
 	for _, song := range songs {
 		s.songs[song.ID] = song
 	}
+	s.syncCoversLocked(c, songs)
 	if data, err := json.Marshal(songs); err == nil {
 		path := s.libraryCachePath(profileID)
 		if os.MkdirAll(filepath.Dir(path), 0700) == nil && os.WriteFile(path+".tmp", data, 0600) == nil {

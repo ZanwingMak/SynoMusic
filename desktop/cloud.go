@@ -62,6 +62,9 @@ func (s *Service) SyncCloud() (bool, error) {
 		if incoming.Stats == nil {
 			incoming.Stats = map[string]SongStats{}
 		}
+		for id := range s.covers {
+			s.stopCoversLocked(id)
+		}
 		s.state = incoming
 		s.clients = map[string]*libraryClient{}
 		for _, list := range s.state.Playlists {

@@ -96,6 +96,7 @@ export interface Song {
   composer?: string;
   stationRating?: number;
   libraryPath?: string;
+  fileSize?: number;
   duration: number;
   trackNumber: number;
   codec: string;
