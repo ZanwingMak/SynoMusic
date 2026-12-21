@@ -18,7 +18,7 @@ var playbackCommand = mygo.NewEvent[string]("playbackCommand")
 
 // main 装配桌面服务、原生菜单、系统媒体键与 跨平台主窗口。
 func main() {
-	mygo.App.SetName("SynoMusic")
+	mygo.App.SetName("Syno Music")
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { quitting = true })
 	mygo.App.OnOpenURL(func(address string) {
 		if mainWindow != nil {
@@ -100,7 +100,7 @@ func openWindow() {
 	if runtime.GOOS == "darwin" {
 		titleBar = mygo.TitleBarHidden
 	}
-	mainWindow = mygo.NewWindow(mygo.WindowOptions{Title: "SynoMusic", Width: 1420, Height: 920, MinWidth: 980, MinHeight: 680,
+	mainWindow = mygo.NewWindow(mygo.WindowOptions{Title: "Syno Music", Width: 1420, Height: 920, MinWidth: 980, MinHeight: 680,
 		TitleBarStyle: titleBar, TitleBarHeight: 54, BackgroundColor: "light-dark(#f7f6f3, #1a1c1b)", URL: "/"})
 	if runtime.GOOS == "darwin" || desktopTray != nil {
 		mainWindow.OnClose(func(event *mygo.CloseEvent) {
