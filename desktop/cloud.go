@@ -14,12 +14,16 @@ func (s *Service) SyncCloud() (bool, error) {
 		return false, errors.New("enable iCloud sync first")
 	}
 	snapshot := s.state
+	snapshot.SignedOut = nil
+	snapshot.RadioStations = nil
 	snapshot.Imports = nil
 	snapshot.Cached = nil
 	snapshot.QueueHistory = nil
 	snapshot.Settings = map[string]string{}
 	for key, value := range s.state.Settings {
-		snapshot.Settings[key] = value
+		if key != "stationRatings" {
+			snapshot.Settings[key] = value
+		}
 	}
 	data, err := json.Marshal(snapshot)
 	updatedAt := s.state.UpdatedAt
@@ -41,6 +45,8 @@ func (s *Service) SyncCloud() (bool, error) {
 		if err = json.Unmarshal(remote, &incoming); err != nil {
 			return false, err
 		}
+		incoming.SignedOut = s.state.SignedOut
+		incoming.RadioStations = s.state.RadioStations
 		incoming.Imports = s.state.Imports
 		incoming.Cached = s.state.Cached
 		incoming.QueueHistory = s.state.QueueHistory
@@ -49,6 +55,7 @@ func (s *Service) SyncCloud() (bool, error) {
 			incoming.Settings = map[string]string{}
 		}
 		incoming.Settings["icloud"] = "true"
+		incoming.Settings["stationRatings"] = s.state.Settings["stationRatings"]
 		if incoming.Lyrics == nil {
 			incoming.Lyrics = map[string]string{}
 		}

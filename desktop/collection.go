@@ -8,9 +8,10 @@ import (
 
 // SongStats 保存本机评分、有效播放次数与最近播放时间。
 type SongStats struct {
-	Rating     int   `json:"rating"`
-	PlayCount  int   `json:"playCount"`
-	LastPlayed int64 `json:"lastPlayed"`
+	Rating       int    `json:"rating"`
+	RatingOrigin string `json:"ratingOrigin,omitempty"`
+	PlayCount    int    `json:"playCount"`
+	LastPlayed   int64  `json:"lastPlayed"`
 }
 
 // QueueSnapshot 保存被替换的队列与当时歌曲，恢复时由用户决定开始播放。
@@ -140,18 +141,45 @@ func (s *Service) SaveSmartPlaylist(playlist Playlist) (Playlist, error) {
 
 // RateSong 保存零到五星评分，零表示取消评分。
 func (s *Service) RateSong(id string, rating int) (SongStats, error) {
-	if id == "" || rating < 0 || rating > 5 {
-		return SongStats{}, errors.New("rating must be between zero and five")
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.state.Stats == nil {
-		s.state.Stats = map[string]SongStats{}
+	if err := s.rateSongsLocked([]string{id}, rating, "local"); err != nil {
+		return SongStats{}, err
 	}
-	stats := s.state.Stats[id]
-	stats.Rating = rating
-	s.state.Stats[id] = stats
-	return stats, s.saveLocked()
+	return s.state.Stats[id], nil
+}
+
+// RateSongs updates the selection in one write, preserving play counts and history.
+func (s *Service) RateSongs(ids []string, rating int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.rateSongsLocked(ids, rating, "local")
+}
+
+func (s *Service) rateSongsLocked(ids []string, rating int, origin string) error {
+	if rating < 0 || rating > 5 || len(ids) == 0 {
+		return errors.New("select songs and a rating between zero and five")
+	}
+	previous, updated := s.state.Stats, s.state.UpdatedAt
+	stats := make(map[string]SongStats, len(previous))
+	for id, entry := range previous {
+		stats[id] = entry
+	}
+	for _, id := range ids {
+		if id == "" {
+			return errors.New("missing song ID")
+		}
+		entry := stats[id]
+		entry.Rating = rating
+		entry.RatingOrigin = origin
+		stats[id] = entry
+	}
+	s.state.Stats = stats
+	if err := s.saveLocked(); err != nil {
+		s.state.Stats, s.state.UpdatedAt = previous, updated
+		return err
+	}
+	return nil
 }
 
 // RecordCompletedPlay 仅由达到有效聆听时长的播放器调用，不把拖动进度计为播放。

@@ -4,6 +4,13 @@ import { call, event } from "mygo-runtime";
 
 // ---- Types ----
 
+/** FolderEntry references an existing library track or a child directory. */
+export interface FolderEntry {
+  id: string;
+  name: string;
+  songID?: string;
+}
+
 /** Playlist 保存不受数量限制的本地歌单。 */
 export interface Playlist {
   id: string;
@@ -86,6 +93,9 @@ export interface Song {
   artist: string;
   album: string;
   genre: string;
+  composer?: string;
+  stationRating?: number;
+  libraryPath?: string;
   duration: number;
   trackNumber: number;
   codec: string;
@@ -106,12 +116,15 @@ export interface Song {
 /** SongStats 保存本机评分、有效播放次数与最近播放时间。 */
 export interface SongStats {
   rating: number;
+  ratingOrigin?: string;
   playCount: number;
   lastPlayed: number;
 }
 
 /** State 保存无需远端账号的用户资料，凭证单独存入钥匙串。 */
 export interface State {
+  radioStations?: Song[];
+  signedOut?: string[];
   updatedAt: number;
   cached: Song[];
   profiles: Profile[];
@@ -138,6 +151,9 @@ export const Service = {
   /** CachedLibrary 恢复最近成功读取的资料库，让网络异常时仍可浏览与播放已下载歌曲。 */
   cachedLibrary(profileID: string): Promise<Song[]> {
     return call("Service.CachedLibrary", profileID);
+  },
+  cachedStationGenreCovers(): Promise<Record<string, string>> {
+    return call("Service.CachedStationGenreCovers");
   },
   /** ClearListeningHistory 清理本机最近播放列表，保留评分、次数与原始音频。 */
   clearListeningHistory(): Promise<void> {
@@ -199,6 +215,13 @@ export const Service = {
   lyrics(id: string): Promise<string> {
     return call("Service.Lyrics", id);
   },
+  /**
+   * Media requests use a separate transport, so the player needs this status
+   * when a stream fails after its session has expired.
+   */
+  needsOTP(id: string): Promise<boolean> {
+    return call("Service.NeedsOTP", id);
+  },
   /** OpenLink 仅允许打开公开网页和音乐搜索地址。 */
   openLink(address: string): Promise<void> {
     return call("Service.OpenLink", address);
@@ -218,6 +241,10 @@ export const Service = {
   /** RateSong 保存零到五星评分，零表示取消评分。 */
   rateSong(id: string, rating: number): Promise<SongStats> {
     return call("Service.RateSong", id, rating);
+  },
+  /** RateSongs updates the selection in one write, preserving play counts and history. */
+  rateSongs(ids: string[], rating: number): Promise<void> {
+    return call("Service.RateSongs", ids, rating);
   },
   /** RecentSongs 使用服务端添加顺序，本地只使用真实导入时间，不推测旧条目的日期。 */
   recentSongs(profileID: string): Promise<Song[]> {
@@ -247,6 +274,10 @@ export const Service = {
   removeQueueSnapshot(id: string): Promise<void> {
     return call("Service.RemoveQueueSnapshot", id);
   },
+  /** Removing a shortcut leaves existing playlists and playback alone. */
+  removeRadioStation(id: string): Promise<void> {
+    return call("Service.RemoveRadioStation", id);
+  },
   /** RevealLocalSong 在系统文件管理器显示已经导入并获授权的音频。 */
   revealLocalSong(id: string): Promise<void> {
     return call("Service.RevealLocalSong", id);
@@ -260,8 +291,12 @@ export const Service = {
     return call("Service.SavePlaylist", p);
   },
   /** SaveProfile 验证连接并将密码写入系统钥匙串，支持任意数量的服务器。 */
-  saveProfile(p: Profile, password: string, otp: string): Promise<Profile> {
-    return call("Service.SaveProfile", p, password, otp);
+  saveProfile(p: Profile, password: string, otp: string, remember: boolean): Promise<Profile> {
+    return call("Service.SaveProfile", p, password, otp, remember);
+  },
+  /** SaveRadioStation registers a public stream without contacting it until Play. */
+  saveRadioStation(name: string, address: string): Promise<Song> {
+    return call("Service.SaveRadioStation", name, address);
   },
   /** SaveSettings 保存用户偏好，不因购买状态改变任何设置。 */
   saveSettings(settings: Record<string, string>): Promise<void> {
@@ -291,6 +326,20 @@ export const Service = {
   setPlayerOnTop(enabled: boolean): Promise<void> {
     return call("Service.SetPlayerOnTop", enabled);
   },
+  /**
+   * Audio Station accepts one song per request. Stop on failure and report
+   * the acknowledged prefix so a partial edit is never shown as a full success.
+   */
+  setStationRatings(ids: string[], rating: number): Promise<number> {
+    return call("Service.SetStationRatings", ids, rating);
+  },
+  /**
+   * SignOut disconnects this device only. Keep the saved profile and keychain entry.
+   * A false result means that the remote session could not be confirmed closed.
+   */
+  signOut(id: string): Promise<boolean> {
+    return call("Service.SignOut", id);
+  },
   /** Snapshot 返回状态副本，避免前端更新与后台操作发生数据竞争。 */
   snapshot(): Promise<State> {
     return call("Service.Snapshot");
@@ -298,6 +347,22 @@ export const Service = {
   /** Songs 拉取全部分页并登记播放条目，不在前端暴露令牌。 */
   songs(profileID: string): Promise<Song[]> {
     return call("Service.Songs", profileID);
+  },
+  /** StationFolder reads one level when Song.list omitted paths (also older caches). */
+  stationFolder(profileID: string, parent: string): Promise<FolderEntry[]> {
+    return call("Service.StationFolder", profileID, parent);
+  },
+  /** Keep session-bearing URLs inside the native client. */
+  stationGenreCover(profileID: string, genre: string): Promise<string> {
+    return call("Service.StationGenreCover", profileID, genre);
+  },
+  /** Only return IDs so queue operations still use the existing library's tracks. */
+  stationGenreSongs(profileID: string, genre: string): Promise<string[]> {
+    return call("Service.StationGenreSongs", profileID, genre);
+  },
+  /** Audio Station's home categories are distinct from literal Genre.list tags. */
+  stationGenres(profileID: string): Promise<string[]> {
+    return call("Service.StationGenres", profileID);
   },
   /** Subscribe 保存或移除播客订阅。 */
   subscribe(show: Podcast, enabled: boolean): Promise<void> {

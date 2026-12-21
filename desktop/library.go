@@ -21,17 +21,19 @@ import (
 
 // libraryClient 封装音乐源会话；所有凭证仅存在 Go 层。
 type libraryClient struct {
-	mu       sync.Mutex
-	profile  Profile
-	http     *http.Client
-	token    string
-	userID   string
-	password string
-	base     string
+	signedOut bool
+	needsOTP  bool
+	mu        sync.Mutex
+	profile   Profile
+	http      *http.Client
+	token     string
+	userID    string
+	password  string
+	base      string
 }
 
 // connectLibrary 验证服务器连接，并按音乐源协议建立会话。
-func connectLibrary(p Profile, password, otp string) (*libraryClient, error) {
+func connectLibrary(p Profile, password, otp string, remember bool) (*libraryClient, error) {
 	if p.Provider == "smb" {
 		return connectSMB(p, password)
 	}
@@ -46,7 +48,7 @@ func connectLibrary(p Profile, password, otp string) (*libraryClient, error) {
 		p.Port, _ = strconv.Atoi(u.Port())
 	}
 	host := strings.TrimSpace(p.Host)
-	if net.ParseIP(host) != nil {
+	if ip := net.ParseIP(host); ip != nil && strings.Contains(host, ":") {
 		host = "[" + host + "]"
 	}
 	if !strings.Contains(host, "://") {
@@ -100,6 +102,9 @@ func connectLibrary(p Profile, password, otp string) (*libraryClient, error) {
 			return errors.New("too many redirects")
 		}
 		if req.URL.Host != via[0].URL.Host || req.URL.Scheme != via[0].URL.Scheme {
+			if p.Provider == "synologyAudioStation" && via[0].Method == "POST" {
+				return http.ErrUseLastResponse
+			}
 			req.Header.Del("X-Emby-Token")
 			req.Header.Del("X-Plex-Token")
 			req.Header.Del("Authorization")
@@ -108,18 +113,9 @@ func connectLibrary(p Profile, password, otp string) (*libraryClient, error) {
 	}
 	switch p.Provider {
 	case "synologyAudioStation":
-		params := url.Values{"api": {"SYNO.API.Auth"}, "method": {"Login"}, "version": {"6"}, "account": {p.Username}, "passwd": {password}, "session": {"AudioStation"}, "format": {"sid"}}
-		if otp != "" {
-			params.Set("otp_code", otp)
-		}
-		data, err := c.jsonRequest("POST", "/webapi/entry.cgi", nil, params)
-		if err != nil {
+		if err := c.loginDSM(otp, remember); err != nil {
 			return nil, err
 		}
-		if !boolean(data["success"]) {
-			return nil, errors.New("Audio Station login failed; check account, permissions and OTP")
-		}
-		c.token = str(obj(data["data"])["sid"])
 	case "jellyfin", "emby":
 		data, err := c.jsonRequest("POST", "/Users/AuthenticateByName", nil, map[string]any{"Username": p.Username, "Pw": password})
 		if err != nil {
@@ -178,15 +174,49 @@ func (c *libraryClient) sessionToken() string {
 	return c.token
 }
 
+// Do not retry an expired SID during logout. Retrying would sign the user back in.
+func (c *libraryClient) closeSession() bool {
+	c.mu.Lock()
+	c.signedOut = true
+	sid := c.token
+	if c.profile.Provider == "synologyAudioStation" {
+		c.token = ""
+	}
+	c.mu.Unlock()
+	if c.http != nil {
+		defer c.http.CloseIdleConnections()
+	}
+	if c.profile.Provider != "synologyAudioStation" {
+		return true
+	}
+	if sid == "" {
+		return true
+	}
+	form := url.Values{"api": {"SYNO.API.Auth"}, "method": {"Logout"}, "version": {"6"}, "session": {"AudioStation"}, "_sid": {sid}}
+	client := *c.http
+	client.Timeout = 5 * time.Second
+	logout := &libraryClient{profile: c.profile, base: c.base, http: &client}
+	result, err := logout.doJSONRequest("POST", "/webapi/entry.cgi", nil, form)
+	code := int(number(obj(result["error"])["code"]))
+	return err == nil && (boolean(result["success"]) || code == 106 || code == 107)
+}
+
 // renewSession 仅刷新仍然过期的 Audio Station 会话，避免并发请求重复登录。
 func (c *libraryClient) renewSession(expired string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.signedOut {
+		return errors.New("Music source is unavailable. Reconnect it in Settings.")
+	}
 	if c.token != expired {
 		return nil
 	}
-	updated, err := connectLibrary(c.profile, c.password, "")
+	if c.needsOTP {
+		return errDSMCode
+	}
+	updated, err := connectLibrary(c.profile, c.password, "", false)
 	if err != nil {
+		c.needsOTP = errors.Is(err, errDSMCode)
 		return err
 	}
 	c.token = updated.token
@@ -423,6 +453,14 @@ func (c *libraryClient) mapSong(v map[string]any) Song {
 		audio := obj(additional["song_audio"])
 		song.ID = c.profile.ID + ":" + str(v["id"])
 		song.Path = str(v["id"])
+		song.LibraryPath = str(v["path"])
+		song.Composer = str(tag["composer"])
+		if raw := obj(additional["song_rating"])["rating"]; raw != nil {
+			score := int(number(raw))
+			if score >= 0 && score <= 5 {
+				song.StationRating = &score
+			}
+		}
 		song.Title = str(v["title"])
 		song.Artist = str(tag["artist"])
 		song.AlbumArtist = str(tag["album_artist"])
@@ -437,6 +475,7 @@ func (c *libraryClient) mapSong(v map[string]any) Song {
 		song.Codec = str(audio["codec"])
 	case "jellyfin", "emby":
 		song.Path = str(v["Id"])
+		song.LibraryPath = str(v["Path"])
 		song.ID = c.profile.ID + ":" + song.Path
 		song.Title = str(v["Name"])
 		artists := arr(v["Artists"])
@@ -476,6 +515,7 @@ func (c *libraryClient) mapSong(v map[string]any) Song {
 			parts := arr(m["Part"])
 			if len(parts) > 0 {
 				song.Path = str(obj(parts[0])["key"])
+				song.LibraryPath = str(obj(parts[0])["file"])
 			}
 		}
 	}
@@ -579,3 +619,51 @@ func number(v any) float64 {
 
 // boolean 安全读取 JSON 布尔值。
 func boolean(v any) bool { b, _ := v.(bool); return b }
+
+// Audio Station accepts one song per request. Stop on failure and report
+// the acknowledged prefix so a partial edit is never shown as a full success.
+func (s *Service) SetStationRatings(ids []string, rating int) (int, error) {
+	if len(ids) == 0 || rating < 0 || rating > 5 {
+		return 0, errors.New("invalid selection or rating")
+	}
+	completed := 0
+	for _, id := range ids {
+		if err := s.setStationRating(id, rating); err != nil {
+			if completed == 0 {
+				return 0, err
+			}
+			break
+		}
+		completed++
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return completed, s.rateSongsLocked(ids[:completed], rating, "station")
+}
+
+// Use the registered track so the web view cannot supply an arbitrary NAS path.
+func (s *Service) setStationRating(id string, rating int) error {
+	s.mu.Lock()
+	song, ok := s.songs[id]
+	enabled := s.state.Settings["stationRatings"] == "true"
+	s.mu.Unlock()
+	if !enabled || !ok || rating < 0 || rating > 5 || song.Path == "" || id != song.ProfileID+":"+song.Path {
+		return errors.New("Audio Station rating unavailable")
+	}
+	c, err := s.client(song.ProfileID)
+	if err != nil {
+		return err
+	}
+	if c.profile.Provider != "synologyAudioStation" {
+		return errors.New("unsupported rating source")
+	}
+	q := url.Values{"api": {"SYNO.AudioStation.Song"}, "version": {"3"}, "method": {"setrating"}, "id": {song.Path}, "rating": {strconv.Itoa(rating)}, "_sid": {c.sessionToken()}}
+	result, err := c.jsonRequest("GET", "/webapi/AudioStation/song.cgi", q, nil)
+	if err != nil {
+		return err
+	}
+	if !boolean(result["success"]) {
+		return errors.New("Audio Station could not save the rating")
+	}
+	return nil
+}

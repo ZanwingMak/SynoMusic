@@ -62,6 +62,7 @@ func localSong(path string) Song {
 			song.Album = metadata.Album()
 		}
 		song.Genre = metadata.Genre()
+		song.Composer = metadata.Composer()
 		song.Track, _ = metadata.Track()
 		for name, value := range metadata.Raw() {
 			key := strings.ToLower(strings.ReplaceAll(name, " ", "_"))

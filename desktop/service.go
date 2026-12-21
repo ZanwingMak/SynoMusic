@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -38,27 +39,30 @@ type Profile struct {
 
 // Song 统一服务器、本地文件、电台及播客的可播放条目。
 type Song struct {
-	ID          string   `json:"id"`
-	ProfileID   string   `json:"profileID"`
-	Title       string   `json:"title"`
-	Artist      string   `json:"artist"`
-	Album       string   `json:"album"`
-	Genre       string   `json:"genre"`
-	Duration    float64  `json:"duration"`
-	Track       int      `json:"trackNumber"`
-	Codec       string   `json:"codec"`
-	Artwork     string   `json:"artwork"`
-	Path        string   `json:"path,omitempty"`
-	AlbumArtist string   `json:"albumArtist,omitempty"`
-	Year        int      `json:"year,omitempty"`
-	Disc        int      `json:"discNumber,omitempty"`
-	Bitrate     int      `json:"bitrate,omitempty"`
-	SampleRate  int      `json:"sampleRate,omitempty"`
-	TrackGain   *float64 `json:"trackGain,omitempty"`
-	AlbumGain   *float64 `json:"albumGain,omitempty"`
-	TrackPeak   float64  `json:"trackPeak,omitempty"`
-	AlbumPeak   float64  `json:"albumPeak,omitempty"`
-	AddedAt     int64    `json:"addedAt,omitempty"`
+	ID            string   `json:"id"`
+	ProfileID     string   `json:"profileID"`
+	Title         string   `json:"title"`
+	Artist        string   `json:"artist"`
+	Album         string   `json:"album"`
+	Genre         string   `json:"genre"`
+	Composer      string   `json:"composer,omitempty"`
+	StationRating *int     `json:"stationRating,omitempty"`
+	LibraryPath   string   `json:"libraryPath,omitempty"`
+	Duration      float64  `json:"duration"`
+	Track         int      `json:"trackNumber"`
+	Codec         string   `json:"codec"`
+	Artwork       string   `json:"artwork"`
+	Path          string   `json:"path,omitempty"`
+	AlbumArtist   string   `json:"albumArtist,omitempty"`
+	Year          int      `json:"year,omitempty"`
+	Disc          int      `json:"discNumber,omitempty"`
+	Bitrate       int      `json:"bitrate,omitempty"`
+	SampleRate    int      `json:"sampleRate,omitempty"`
+	TrackGain     *float64 `json:"trackGain,omitempty"`
+	AlbumGain     *float64 `json:"albumGain,omitempty"`
+	TrackPeak     float64  `json:"trackPeak,omitempty"`
+	AlbumPeak     float64  `json:"albumPeak,omitempty"`
+	AddedAt       int64    `json:"addedAt,omitempty"`
 }
 
 // Playlist 保存不受数量限制的本地歌单。
@@ -71,6 +75,8 @@ type Playlist struct {
 
 // State 保存无需远端账号的用户资料，凭证单独存入钥匙串。
 type State struct {
+	RadioStations []Song               `json:"radioStations,omitempty"`
+	SignedOut     []string             `json:"signedOut,omitempty"`
 	UpdatedAt     int64                `json:"updatedAt"`
 	Cached        []Song               `json:"cached"`
 	Profiles      []Profile            `json:"profiles"`
@@ -90,6 +96,8 @@ type State struct {
 type Service struct {
 	mu            sync.Mutex
 	downloadMu    sync.Mutex
+	loginLocks    sync.Map // per-profile login serialization for parallel artwork and stream requests
+	pendingOTP    map[string]bool
 	state         State
 	dir           string
 	clients       map[string]*libraryClient
@@ -159,6 +167,11 @@ func newService() (*Service, error) {
 	for _, song := range append(append([]Song{}, s.state.Imports...), append(append([]Song{}, s.state.Cached...), s.state.History...)...) {
 		s.songs[song.ID] = song
 	}
+	for _, song := range append(append([]Song{}, s.state.FavoriteSongs...), s.state.RadioStations...) {
+		if song.ProfileID == "radio" {
+			s.songs[song.ID] = song
+		}
+	}
 	for _, list := range s.state.Playlists {
 		for _, song := range list.Songs {
 			s.songs[song.ID] = song
@@ -211,7 +224,7 @@ func (s *Service) Snapshot() (State, error) {
 }
 
 // SaveProfile 验证连接并将密码写入系统钥匙串，支持任意数量的服务器。
-func (s *Service) SaveProfile(p Profile, password string, otp string) (Profile, error) {
+func (s *Service) SaveProfile(p Profile, password string, otp string, remember bool) (Profile, error) {
 	if p.ID == "" {
 		p.ID = newID()
 	}
@@ -221,10 +234,12 @@ func (s *Service) SaveProfile(p Profile, password string, otp string) (Profile, 
 	if p.Provider == "" {
 		p.Provider = "synologyAudioStation"
 	}
+	unlock := s.lockLogin(p.ID)
+	defer unlock()
 	if password == "" {
 		password = credential(p.ID)
 	}
-	client, err := connectLibrary(p, password, otp)
+	client, err := connectLibrary(p, password, otp, remember)
 	if err != nil {
 		return p, err
 	}
@@ -236,7 +251,9 @@ func (s *Service) SaveProfile(p Profile, password string, otp string) (Profile, 
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	delete(s.pendingOTP, p.ID)
 	s.clients[p.ID] = client
+	s.clearSignOutLocked(p.ID)
 	found := false
 	for i := range s.state.Profiles {
 		if s.state.Profiles[i].ID == p.ID {
@@ -252,6 +269,8 @@ func (s *Service) SaveProfile(p Profile, password string, otp string) (Profile, 
 
 // RemoveProfile 移除配置与钥匙串凭证，保留用户创建的本地歌单。
 func (s *Service) RemoveProfile(id string) error {
+	unlock := s.lockLogin(id)
+	defer unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	result := []Profile{}
@@ -261,7 +280,10 @@ func (s *Service) RemoveProfile(id string) error {
 		}
 	}
 	s.state.Profiles = result
+	s.clearSignOutLocked(id)
 	delete(s.clients, id)
+	delete(s.pendingOTP, id)
+	_ = keyring.Delete(dsmDeviceService, id)
 	_ = keyring.Delete("app.synomusic.SynoMusic.desktop", id)
 	if runtime.GOOS == "darwin" {
 		_ = keyring.Delete("app.synomusic.SynoMusic.mac", id)
@@ -269,9 +291,63 @@ func (s *Service) RemoveProfile(id string) error {
 	return s.saveLocked()
 }
 
+func (s *Service) clearSignOutLocked(id string) {
+	s.state.SignedOut = slices.DeleteFunc(s.state.SignedOut, func(item string) bool { return item == id })
+}
+
+// SignOut disconnects this device only. Keep the saved profile and keychain entry.
+// A false result means that the remote session could not be confirmed closed.
+func (s *Service) SignOut(id string) (bool, error) {
+	unlock := s.lockLogin(id)
+	defer unlock()
+	s.mu.Lock()
+	if id == "" || id == "local" || !slices.ContainsFunc(s.state.Profiles, func(p Profile) bool { return p.ID == id }) {
+		s.mu.Unlock()
+		return false, errors.New("server not found")
+	}
+	if slices.Contains(s.state.SignedOut, id) {
+		s.mu.Unlock()
+		return true, nil
+	}
+	original := s.state.Settings["source"]
+	s.state.SignedOut = append(s.state.SignedOut, id)
+	if original == id {
+		s.state.Settings["source"] = "local"
+	}
+	if err := s.saveLocked(); err != nil {
+		s.clearSignOutLocked(id)
+		s.state.Settings["source"] = original
+		s.mu.Unlock()
+		return false, err
+	}
+	c := s.clients[id]
+	delete(s.clients, id)
+	delete(s.pendingOTP, id)
+	_ = keyring.Delete(dsmDeviceService, id)
+	s.mu.Unlock()
+	return c == nil || c.closeSession(), nil
+}
+
+func (s *Service) lockLogin(id string) func() {
+	value, _ := s.loginLocks.LoadOrStore(id, &sync.Mutex{})
+	lock := value.(*sync.Mutex)
+	lock.Lock()
+	return lock.Unlock
+}
+
 // client 恢复所选音乐源的会话，避免将凭证交给网页。
 func (s *Service) client(id string) (*libraryClient, error) {
+	unlock := s.lockLogin(id)
+	defer unlock()
 	s.mu.Lock()
+	if s.pendingOTP[id] {
+		s.mu.Unlock()
+		return nil, errDSMCode
+	}
+	if slices.Contains(s.state.SignedOut, id) {
+		s.mu.Unlock()
+		return nil, errors.New("Music source is unavailable. Reconnect it in Settings.")
+	}
 	client := s.clients[id]
 	var profile Profile
 	for _, p := range s.state.Profiles {
@@ -288,11 +364,29 @@ func (s *Service) client(id string) (*libraryClient, error) {
 		return nil, errors.New("server not found")
 	}
 	password := credential(id)
-	client, err := connectLibrary(profile, password, "")
+	client, err := connectLibrary(profile, password, "", false)
 	if err != nil {
+		if errors.Is(err, errDSMCode) {
+			s.mu.Lock()
+			if s.pendingOTP == nil {
+				s.pendingOTP = make(map[string]bool)
+			}
+			s.pendingOTP[id] = true
+			s.mu.Unlock()
+		}
 		return nil, err
 	}
 	s.mu.Lock()
+	if slices.Contains(s.state.SignedOut, id) {
+		s.mu.Unlock()
+		client.closeSession()
+		return nil, errors.New("Music source is unavailable. Reconnect it in Settings.")
+	}
+	if existing := s.clients[id]; existing != nil {
+		s.mu.Unlock()
+		client.closeSession()
+		return existing, nil
+	}
 	s.clients[id] = client
 	s.mu.Unlock()
 	return client, nil
@@ -315,6 +409,9 @@ func (s *Service) Songs(profileID string) ([]Song, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.clients[profileID] != c {
+		return nil, errors.New("music source changed during sync")
+	}
 	for _, song := range songs {
 		s.songs[song.ID] = song
 	}
