@@ -21,7 +21,7 @@ type playerTray struct {
 	language                              string
 }
 
-//go:embed resources/icon.png
+//go:embed resources/tray.png
 var trayIcon []byte
 
 // setupTray 在应用就绪后建立原生入口，创建失败时保留正常的窗口关闭行为。
@@ -53,7 +53,7 @@ func setupTray(service *Service) {
 	p.menu = mygo.NewMenu([]*mygo.MenuItem{p.track, mygo.Separator(), p.toggle, p.previous, p.next,
 		mygo.Separator(), p.show, p.mini, p.queue, p.settings, mygo.Separator(), p.quit})
 	var err error
-	p.icon, err = mygo.NewTray(mygo.TrayOptions{ID: "synomusic-player", Icon: trayIcon, ToolTip: "Syno Music", Menu: p.menu})
+	p.icon, err = mygo.NewTray(mygo.TrayOptions{ID: "synomusic-player", Icon: trayIcon, IconIsTemplate: true, ToolTip: "Syno Music", Menu: p.menu})
 	if err != nil {
 		log.Printf("create system tray: %v", err)
 		return
