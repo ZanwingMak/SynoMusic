@@ -80,11 +80,13 @@ private final class BrandView: NSView {
         let limitX = min(bounds.width, available - 2) - toggleWidth
         let toggleX = min(limitX, max(preferredX, labelX + labelWidth + gap))
         let height = title.intrinsicContentSize.height
-        icon.frame = NSRect(x: left, y: 0, width: 28, height: 28)
+        let iconSize: CGFloat = 28
+        let iconY = (bounds.midY - iconSize / 2).rounded()
+        icon.frame = NSRect(x: left, y: iconY, width: iconSize, height: iconSize)
         let textRect = NSRect(x: labelX, y: ((bounds.height - height) / 2).rounded(),
                               width: max(0, min(labelWidth, toggleX - gap - labelX)), height: height)
         title.frame = title.frame(forAlignmentRect: textRect)
-        sidebar.frame = NSRect(x: toggleX, y: 0, width: toggleWidth, height: 28)
+        sidebar.frame = NSRect(x: toggleX, y: 0, width: toggleWidth, height: bounds.height)
     }
 }
 
@@ -171,7 +173,7 @@ private final class StationToolbar: NSObject, NSToolbarDelegate {
         bar.allowsUserCustomization = false
         window.titlebarAppearsTransparent = false
         window.delegate = delegate
-        window.toolbarStyle = .unified
+        window.toolbarStyle = .unifiedCompact
         window.toolbar = bar
         web.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate(constraints)
