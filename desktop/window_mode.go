@@ -42,3 +42,22 @@ func (s *Service) SetPlayerOnTop(enabled bool) {
 		}
 	})
 }
+
+var stationToolbarCommand = mygo.NewEvent[int]("stationToolbarCommand")
+var updateStationToolbar func(uintptr, string) bool
+
+// SetStationToolbar installs the macOS toolbar or restores the original window for an empty state.
+func (s *Service) SetStationToolbar(state string) bool {
+	if updateStationToolbar == nil {
+		return false
+	}
+	active := false
+	mygo.RunOnMain(func() {
+		if mainWindow != nil && !mainWindow.IsDestroyed() {
+			if handle := mainWindow.NativeHandle(); handle != 0 {
+				active = updateStationToolbar(handle, state)
+			}
+		}
+	})
+	return active
+}

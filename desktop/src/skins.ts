@@ -3,6 +3,9 @@ type Palette = readonly [bg:string, surface:string, sidebar:string, line:string,
 export type Skin = { id:string; name:string; description:string; radius:number; light:Palette; dark:Palette };
 
 export const skins: Skin[] = [
+ {id:"station",name:"Audio Station",description:"Compact library and turquoise player",radius:4,
+  light:["#ffffff","#ffffff","#ffffff","#e1e9ef","#384755","#63727f","#007f77","#e8f8f6","#ffffff"],
+  dark:["#152025","#1c292f","#18252b","#304149","#edf6f6","#a8bcc2","#5ee1ce","#233e41","#102f2e"]},
  {id:"studio",name:"Studio",description:"Warm paper and copper details",radius:12,
   light:["#f7f6f3","#fffefa","#efeee8","#e1ddd5","#2d302b","#656b61","#984b36","#ede3d6","#fffaf3"],
   dark:["#1a1d1a","#252a24","#20251f","#394036","#f0f1e9","#a1aa9f","#dd997d","#373b30","#26241c"]},

@@ -182,3 +182,48 @@ func (s *Service) OpenLink(address string) error {
 	}
 	return mygo.Shell.OpenExternal(u.String())
 }
+
+// SaveRadioStation registers a public stream without contacting it until Play.
+func (s *Service) SaveRadioStation(name, address string) (Song, error) {
+	name = strings.TrimSpace(name)
+	address = strings.TrimSpace(address)
+	u, err := url.Parse(address)
+	if name == "" || err != nil || u.Hostname() == "" || u.User != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return Song{}, errors.New("Enter a name and a valid HTTP or HTTPS stream URL")
+	}
+	song := Song{ID: fileID("radio", address), ProfileID: "radio", Title: name, Path: address, Album: "Radio"}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previous := s.state.RadioStations
+	for _, existing := range previous {
+		if existing.ID == song.ID {
+			return Song{}, errors.New("Station already exists")
+		}
+	}
+	s.state.RadioStations = append(previous, song)
+	if err := s.saveLocked(); err != nil {
+		s.state.RadioStations = previous
+		return Song{}, err
+	}
+	s.songs[song.ID] = song
+	return song, nil
+}
+
+// Removing a shortcut leaves existing playlists and playback alone.
+func (s *Service) RemoveRadioStation(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previous := s.state.RadioStations
+	for i, song := range previous {
+		if song.ID != id {
+			continue
+		}
+		s.state.RadioStations = append(previous[:i:i], previous[i+1:]...)
+		if err := s.saveLocked(); err != nil {
+			s.state.RadioStations = previous
+			return err
+		}
+		return nil
+	}
+	return errors.New("Station not found")
+}

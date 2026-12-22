@@ -62,6 +62,7 @@ func localSong(path string) Song {
 			song.Album = metadata.Album()
 		}
 		song.Genre = metadata.Genre()
+		song.Composer = metadata.Composer()
 		song.Track, _ = metadata.Track()
 		for name, value := range metadata.Raw() {
 			key := strings.ToLower(strings.ReplaceAll(name, " ", "_"))
@@ -525,6 +526,12 @@ func (s *Service) cacheArtwork(song Song) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
+	if a := s.songCovers(song.ProfileID); a != nil {
+		if data, _ := a.get(ctx, s, song, nil); len(data) > 0 {
+			_ = writeCoverFile(s.downloadPath(song)+".cover", data)
+		}
+		return
+	}
 	var response *http.Response
 	var err error
 	if song.ProfileID == "podcast" {
@@ -630,6 +637,17 @@ func (s *Service) serveMedia(w http.ResponseWriter, r *http.Request) {
 	if artwork {
 		if _, err := os.Stat(s.downloadPath(song) + ".cover"); err == nil {
 			http.ServeFile(w, r, s.downloadPath(song)+".cover")
+			return
+		}
+		if a := s.songCovers(song.ProfileID); a != nil {
+			data, err := a.get(r.Context(), s, song, nil)
+			if len(data) > 0 {
+				serveCover(w, r, data)
+			} else if errors.Is(err, errNoCover) {
+				http.NotFound(w, r)
+			} else {
+				http.Error(w, "cover unavailable", http.StatusBadGateway)
+			}
 			return
 		}
 	}

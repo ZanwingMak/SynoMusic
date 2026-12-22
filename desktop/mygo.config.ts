@@ -7,7 +7,7 @@ export default defineConfig(() => ({
   urlSchemes: ["synomusic-desktop", "synomusic-mac"],
   icon: "resources/icon.png", resources: ["../LICENSE"], license: "GPL-3.0-only", publisher: "ZHENYING MAI",
   resourcesExclude: process.env.SYNOMUSIC_BUILD_TARGET === "windows" ? ["native/**", "darwin/**", "*.entitlements"] : ["native/*.swift"],
-  windows: { displayName: "SynoMusic", installDirName: "SynoMusic" },
+  windows: { displayName: "Syno Music", installDirName: "SynoMusic" },
   frontendDist: "dist", bindings: "src/mygo.ts", out: process.env.SYNOMUSIC_BUILD_OUT ?? "build",
   macos: {
     minimumSystemVersion: "13.0",
@@ -16,6 +16,6 @@ export default defineConfig(() => ({
       entitlements: "resources/SynoMusic-Mac.entitlements",
       provisioningProfile: process.env.SYNOMUSIC_MAC_PROFILE,
     } : {}),
-    infoPlist: { CFBundleVersion: "75", LSApplicationCategoryType: "public.app-category.music", NSLocalNetworkUsageDescription: "Connect to your authorized music servers on your local network.", ITSAppUsesNonExemptEncryption: false },
+    infoPlist: { CFBundleName: "Syno Music", CFBundleDisplayName: "Syno Music", CFBundleVersion: "76", LSApplicationCategoryType: "public.app-category.music", NSLocalNetworkUsageDescription: "Connect to your authorized music servers on your local network.", ITSAppUsesNonExemptEncryption: false },
   },
 }));

@@ -1,0 +1,15 @@
+[
+  {"name": "Classical", "file": "cover_classic.png", "sha256": "291a865d1cb3d9234408497b9fef5a7d8b87c85399f8bffb2c64c19767b12885"},
+  {"name": "Pop", "file": "cover_pop.png", "sha256": "486d865e014bd04182da3f151da319d2c8ccac7b0191b7e91634ec0fe292c51d"},
+  {"name": "Blues/Soul", "file": "cover_blues.png", "sha256": "a2719ff46d26e5c57387181be0e91842e5f42fc2056d5ab4d238571615c8400a"},
+  {"name": "Ballad", "file": "cover_ballad.png", "sha256": "e000285a7cd6f79d5ef3021d5e07e4f540e98f848a004b73befb9c6f0e740806"},
+  {"name": "Soundtrack", "file": "cover_soundtrack.png", "sha256": "811fab2f5aa00d2df41d1740a7242364186382973b7c22c3450efb6bfe8953d4"},
+  {"name": "Country", "file": "cover_country.png", "sha256": "25f9aa9a1958b5e9761fdf1969eb528e3f3de5b4f3f6bff9cfdbb2f3edecbafd"},
+  {"name": "Rock/Metal", "file": "cover_rock.png", "sha256": "0fe90cc13f44856ef0db922add1b498fee03491837de133e47f24a7925f504cd"},
+  {"name": "Jazz", "file": "cover_jazz.png", "sha256": "42357bb832c33119e1b23599df33dd3cc12639bf0ec0e61176eb143da1548974"},
+  {"name": "Hip-Hop/R&B", "file": "cover_rnb.png", "sha256": "71e9ee58532fac6a8fd7e2ad73fb8291e01c554901d2a6bb53383d21a6ed230e"},
+  {"name": "Funk", "file": "cover_funk.png", "sha256": "b9b3077c9e38d3f12fc780a87b2ae9f852d5f84adf7dd55ecbc6a1d4b065d184"},
+  {"name": "EDM/Dance", "file": "cover_dance.png", "sha256": "9231cb6b56c71eea48d855dcc503edfd83be49a95d4c2da276e05a109c4d7f08"},
+  {"name": "Reggae", "file": "cover_reggae.png", "sha256": "55b711092afe18e03b920c893fb0ec7c5cc23114d04b031f4ccb99ced6b34784"},
+  {"name": "World/Spiritual", "file": "cover_world.png", "sha256": "f625e565f09254dd7acfc5338b866964f18ebcbfed4648b63c040a251b8e6e0c"}
+]

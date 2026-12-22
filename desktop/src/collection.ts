@@ -4,7 +4,7 @@ import type { Song, SongStats, SmartPlaylist, PlaylistRule } from "./mygo";
 function ruleValue(song:Song,field:string,stats:Record<string,SongStats>,favorites:string[],downloads:Set<string>):string|number|boolean {
  if(field==="favorite")return favorites.includes(song.id);
  if(field==="downloaded")return downloads.has(song.id);
- if(["rating","playCount","lastPlayed"].includes(field))return stats[song.id]?.[field as keyof SongStats]||0;
+ if(["rating","playCount","lastPlayed"].includes(field))return stats[song.id]?.[field as "rating"|"playCount"|"lastPlayed"]||0;
  return song[field as keyof Song] as string|number||"";
 }
 
@@ -29,7 +29,7 @@ export function smartSongs(songs:Song[],smart:SmartPlaylist,stats:Record<string,
  let result=songs.filter(song=>song.profileID===smart.sourceID&&(!smart.rules.length||(smart.match==="any"?smart.rules.some(rule=>matches(song,rule,stats,favorites,downloads)):smart.rules.every(rule=>matches(song,rule,stats,favorites,downloads)))));
  const direction=smart.descending?-1:1;
  result=[...result].sort((a,b)=>{
-  if(["rating","playCount","lastPlayed"].includes(smart.sort))return direction*((stats[a.id]?.[smart.sort as keyof SongStats]||0)-(stats[b.id]?.[smart.sort as keyof SongStats]||0))||a.title.localeCompare(b.title);
+  if(["rating","playCount","lastPlayed"].includes(smart.sort))return direction*((stats[a.id]?.[smart.sort as "rating"|"playCount"|"lastPlayed"]||0)-(stats[b.id]?.[smart.sort as "rating"|"playCount"|"lastPlayed"]||0))||a.title.localeCompare(b.title);
   if(["duration","year","trackNumber"].includes(smart.sort))return direction*(Number(a[smart.sort as keyof Song]||0)-Number(b[smart.sort as keyof Song]||0));
   return direction*String(a[smart.sort as keyof Song]||a.title).localeCompare(String(b[smart.sort as keyof Song]||b.title),undefined,{numeric:true,sensitivity:"base"});
  });

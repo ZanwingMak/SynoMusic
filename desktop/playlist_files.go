@@ -25,7 +25,7 @@ func (s *Service) ExportPlaylist(playlist Playlist) (bool, error) {
 	if strings.TrimSpace(playlist.Name) == "" || len(playlist.Songs) > 10000 {
 		return false, errors.New("invalid playlist")
 	}
-	path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{Title: "Export playlist", DefaultPath: "SynoMusic-Playlist.m3u8", Filters: []mygo.FileFilter{{Name: "M3U8 playlist", Extensions: []string{"m3u8"}}, {Name: "SynoMusic playlist", Extensions: []string{"json"}}}})
+	path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{Title: "Export playlist", DefaultPath: "SynoMusic-Playlist.m3u8", Filters: []mygo.FileFilter{{Name: "M3U8 playlist", Extensions: []string{"m3u8"}}, {Name: "Syno Music playlist", Extensions: []string{"json"}}}})
 	if err != nil || path == "" {
 		return false, err
 	}

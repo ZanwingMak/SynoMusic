@@ -1,10 +1,7 @@
 package main
 
 import (
-	"bytes"
-	"image"
-	"image/color"
-	"image/png"
+	_ "embed"
 	"log"
 	"runtime"
 	"strings"
@@ -24,26 +21,8 @@ type playerTray struct {
 	language                              string
 }
 
-// trayIcon 使用透明的单色声波图标，系统可按菜单栏和任务栏外观自动着色。
-func trayIcon() []byte {
-	img := image.NewNRGBA(image.Rect(0, 0, 32, 32))
-	for index, height := range []int{10, 18, 26, 18, 10} {
-		x0, y0 := 4+index*5, (32-height)/2
-		for y := y0; y < y0+height; y++ {
-			for x := x0; x < x0+3; x++ {
-				if (y == y0 || y == y0+height-1) && x != x0+1 {
-					continue
-				}
-				img.SetNRGBA(x, y, color.NRGBA{A: 255})
-			}
-		}
-	}
-	var data bytes.Buffer
-	if err := png.Encode(&data, img); err != nil {
-		log.Printf("encode tray icon: %v", err)
-	}
-	return data.Bytes()
-}
+//go:embed resources/tray.png
+var trayIcon []byte
 
 // setupTray 在应用就绪后建立原生入口，创建失败时保留正常的窗口关闭行为。
 func setupTray(service *Service) {
@@ -74,7 +53,7 @@ func setupTray(service *Service) {
 	p.menu = mygo.NewMenu([]*mygo.MenuItem{p.track, mygo.Separator(), p.toggle, p.previous, p.next,
 		mygo.Separator(), p.show, p.mini, p.queue, p.settings, mygo.Separator(), p.quit})
 	var err error
-	p.icon, err = mygo.NewTray(mygo.TrayOptions{ID: "synomusic-player", Icon: trayIcon(), IconIsTemplate: true, ToolTip: "SynoMusic", Menu: p.menu})
+	p.icon, err = mygo.NewTray(mygo.TrayOptions{ID: "synomusic-player", Icon: trayIcon, IconIsTemplate: true, ToolTip: "Syno Music", Menu: p.menu})
 	if err != nil {
 		log.Printf("create system tray: %v", err)
 		return
@@ -134,13 +113,13 @@ func updateTrayPlayback(song Song, playing bool) {
 // trayText 与客户端的七种语言一致，系统区域标签会回退到对应语言。
 func trayText(language string) []string {
 	labels := map[string][]string{
-		"en":      {"No track selected", "Play", "Pause", "Previous track", "Next track", "Show SynoMusic", "Mini player", "Open full player", "Play queue", "Settings", "Quit SynoMusic", "Tray player…"},
-		"zh-Hans": {"尚未选择歌曲", "播放", "暂停", "上一首", "下一首", "显示主窗口", "迷你播放器", "打开完整播放器", "播放队列", "设置", "退出 SynoMusic", "托盘播放器…"},
-		"zh-Hant": {"尚未選擇歌曲", "播放", "暫停", "上一首", "下一首", "顯示主視窗", "迷你播放器", "開啟完整播放器", "播放佇列", "設定", "結束 SynoMusic", "選單列播放器…"},
-		"ja":      {"曲が選択されていません", "再生", "一時停止", "前の曲", "次の曲", "メインウインドウを表示", "ミニプレイヤー", "フルプレイヤーを開く", "再生キュー", "設定", "SynoMusicを終了", "メニューバープレイヤー…"},
-		"ko":      {"선택한 곡 없음", "재생", "일시 정지", "이전 곡", "다음 곡", "메인 윈도우 보기", "미니 플레이어", "전체 플레이어 열기", "재생 대기열", "설정", "SynoMusic 종료", "트레이 플레이어…"},
-		"de":      {"Kein Titel ausgewählt", "Wiedergabe", "Pause", "Vorheriger Titel", "Nächster Titel", "SynoMusic anzeigen", "Mini-Player", "Vollständigen Player öffnen", "Warteschlange", "Einstellungen", "SynoMusic beenden", "Player im Infobereich…"},
-		"fr":      {"Aucun titre sélectionné", "Lire", "Pause", "Titre précédent", "Titre suivant", "Afficher SynoMusic", "Mini-lecteur", "Ouvrir le lecteur complet", "File d’attente", "Réglages", "Quitter SynoMusic", "Lecteur dans la barre des menus…"},
+		"en":      {"No track selected", "Play", "Pause", "Previous track", "Next track", "Show Syno Music", "Mini player", "Open full player", "Play queue", "Settings", "Quit Syno Music", "Tray player…"},
+		"zh-Hans": {"尚未选择歌曲", "播放", "暂停", "上一首", "下一首", "显示主窗口", "迷你播放器", "打开完整播放器", "播放队列", "设置", "退出 Syno Music", "托盘播放器…"},
+		"zh-Hant": {"尚未選擇歌曲", "播放", "暫停", "上一首", "下一首", "顯示主視窗", "迷你播放器", "開啟完整播放器", "播放佇列", "設定", "結束 Syno Music", "選單列播放器…"},
+		"ja":      {"曲が選択されていません", "再生", "一時停止", "前の曲", "次の曲", "メインウインドウを表示", "ミニプレイヤー", "フルプレイヤーを開く", "再生キュー", "設定", "Syno Musicを終了", "メニューバープレイヤー…"},
+		"ko":      {"선택한 곡 없음", "재생", "일시 정지", "이전 곡", "다음 곡", "메인 윈도우 보기", "미니 플레이어", "전체 플레이어 열기", "재생 대기열", "설정", "Syno Music 종료", "트레이 플레이어…"},
+		"de":      {"Kein Titel ausgewählt", "Wiedergabe", "Pause", "Vorheriger Titel", "Nächster Titel", "Syno Music anzeigen", "Mini-Player", "Vollständigen Player öffnen", "Warteschlange", "Einstellungen", "Syno Music beenden", "Player im Infobereich…"},
+		"fr":      {"Aucun titre sélectionné", "Lire", "Pause", "Titre précédent", "Titre suivant", "Afficher Syno Music", "Mini-lecteur", "Ouvrir le lecteur complet", "File d’attente", "Réglages", "Quitter Syno Music", "Lecteur dans la barre des menus…"},
 	}
 	if strings.HasPrefix(language, "zh") {
 		if strings.Contains(language, "Hant") || strings.Contains(language, "TW") || strings.Contains(language, "HK") {
@@ -160,7 +139,7 @@ func trayText(language string) []string {
 // refresh 将真实曲目和窗口状态写入原生菜单，不显示虚构的播放信息。
 func (p *playerTray) refresh() {
 	text := trayText(p.language)
-	title, artist := "SynoMusic", text[0]
+	title, artist := "Syno Music", text[0]
 	if p.song.ID != "" {
 		title = strings.Join(strings.Fields(p.song.Title), " ")
 		artist = strings.Join(strings.Fields(p.song.Artist), " ")

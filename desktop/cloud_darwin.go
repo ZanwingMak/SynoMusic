@@ -45,6 +45,17 @@ func loadNativeBridge() error {
 		return errors.Join(errors.New("Mac native bridge is unavailable"), firstLoadError)
 	}
 	purego.RegisterLibFunc(&nativeCloudCall, handle, "synomusic_cloud_sync")
+	// Older development builds can still use the web title bar.
+	if symbol, err := purego.Dlsym(handle, "synomusic_station_toolbar"); err == nil {
+		var update func(uintptr, string, uintptr) int32
+		purego.RegisterFunc(&update, symbol)
+		callback := purego.NewCallback(func(id int32) {
+			stationToolbarCommand.Broadcast(int(id))
+		})
+		updateStationToolbar = func(window uintptr, state string) bool {
+			return update(window, state, callback) != 0
+		}
+	}
 	purego.RegisterLibFunc(&nativeRestoreFiles, handle, "synomusic_restore_files")
 	purego.RegisterLibFunc(&nativeSupportDirectory, handle, "synomusic_support_directory")
 	purego.RegisterLibFunc(&nativeRememberFiles, handle, "synomusic_remember_files")
