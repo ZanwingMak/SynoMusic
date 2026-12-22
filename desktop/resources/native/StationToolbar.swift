@@ -9,7 +9,8 @@ private struct ToolbarState: Decodable {
         let label: String
         let checked: Bool
     }
-    let brand, sidebar, mini, refresh, source, account: Action
+    let brand: String
+    let sidebar, mini, refresh, source, account: Action
     let sources, settings: [Action]
     let sidebarWidth: CGFloat
     let appearance: String
@@ -18,42 +19,71 @@ private struct ToolbarState: Decodable {
 
 private typealias Command = @convention(c) (Int32) -> Void
 
-// AppKit places this item after the window buttons. Keep equal outer insets
-// over the sidebar and let the gap shrink when the window buttons appear.
 private final class BrandView: NSView {
-    let brand = NSButton(title: "Syno Music", target: nil, action: nil)
+    private let icon = NSImageView()
+    let title = NSTextField(labelWithString: "")
     let sidebar = NSButton()
     var columnWidth: CGFloat = 0 { didSet { needsLayout = true } }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        brand.font = .systemFont(ofSize: 15, weight: .semibold)
-        brand.image = NSApp.applicationIconImage
-        brand.imagePosition = .imageLeading
-        brand.imageScaling = .scaleProportionallyUpOrDown
+        icon.image = NSApp.applicationIconImage
+        icon.imageScaling = .scaleProportionallyUpOrDown
+        icon.setAccessibilityElement(false)
+        title.font = .systemFont(ofSize: 15, weight: .semibold)
+        title.lineBreakMode = .byTruncatingTail
         sidebar.image = NSImage(systemSymbolName: "sidebar.left", accessibilityDescription: nil)
-        for button in [brand, sidebar] {
-            button.isBordered = false
-            addSubview(button)
-        }
+        sidebar.isBordered = false
+        addSubview(icon)
+        addSubview(title)
+        addSubview(sidebar)
     }
 
     required init?(coder: NSCoder) { nil }
 
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        sidebar.hitTest(convert(point, from: superview))
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        // Revealing the traffic lights can move a toolbar ancestor without
+        // resizing this item. Invalidate layout on those moves as well.
+        let center = NotificationCenter.default
+        center.removeObserver(self, name: NSView.frameDidChangeNotification, object: nil)
+        guard window != nil else { return }
+        var ancestor: NSView? = self
+        while let view = ancestor {
+            center.addObserver(self, selector: #selector(toolbarMoved(_:)),
+                               name: NSView.frameDidChangeNotification, object: view)
+            ancestor = view.superview
+        }
+        needsLayout = true
+    }
+
+    @objc private func toolbarMoved(_ note: Notification) {
         needsLayout = true
     }
 
     override func layout() {
         super.layout()
         let start = convert(.zero as NSPoint, to: nil).x
-        let inset: CGFloat = 26
+        let left = max(0, 26 - start)
+        let available = columnWidth - start
         let toggleWidth: CGFloat = 26
-        let x = max(0, inset - start)
-        brand.frame = NSRect(x: x, y: 0, width: 114, height: 28)
-        let right = min(bounds.width, columnWidth - inset - start)
-        let toggleX = max(brand.frame.maxX + 6, right - toggleWidth)
+        let gap: CGFloat = 8
+        let labelWidth = title.intrinsicContentSize.width.rounded(.up)
+        let labelX = left + 31
+        // Keep the toggle inside the column. Use the outer margin first,
+        // then truncate the label if AppKit reserves more space than usual.
+        let preferredX = min(bounds.width, available - 26) - toggleWidth
+        let limitX = min(bounds.width, available - 2) - toggleWidth
+        let toggleX = min(limitX, max(preferredX, labelX + labelWidth + gap))
+        let height = title.intrinsicContentSize.height
+        icon.frame = NSRect(x: left, y: 0, width: 28, height: 28)
+        let textRect = NSRect(x: labelX, y: ((bounds.height - height) / 2).rounded(),
+                              width: max(0, min(labelWidth, toggleX - gap - labelX)), height: height)
+        title.frame = title.frame(forAlignmentRect: textRect)
         sidebar.frame = NSRect(x: toggleX, y: 0, width: toggleWidth, height: 28)
     }
 }
@@ -79,7 +109,7 @@ private final class ToolbarWindowDelegate: NSObject, NSWindowDelegate {
 private final class StationToolbar: NSObject, NSToolbarDelegate {
     private let delegate: ToolbarWindowDelegate
     private let bar = NSToolbar(identifier: "SynoMusic.AudioStation")
-    private let leading = BrandView(frame: NSRect(x: 0, y: 0, width: 210, height: 28))
+    private let leading = BrandView(frame: NSRect(x: 0, y: 0, width: 218, height: 28))
     private let mini = NSButton()
     private let refresh = NSButton()
     private let source = NSButton()
@@ -165,13 +195,14 @@ private final class StationToolbar: NSObject, NSToolbarDelegate {
         case "light": window.appearance = NSAppearance(named: .aqua)
         default: window.appearance = originalAppearance
         }
+        leading.title.stringValue = state.brand
         leading.columnWidth = state.sidebarWidth
         leading.sidebar.contentTintColor = state.sidebar.checked ? nil : .controlAccentColor
         source.image = NSImage(systemSymbolName: state.sources.isEmpty ? "plus" : "chevron.down", accessibilityDescription: nil)
         source.imagePosition = state.sources.isEmpty ? .imageLeading : .imageTrailing
         source.title = state.source.label
         account.title = state.account.label
-        for (button, item) in [(leading.brand, state.brand), (leading.sidebar, state.sidebar),
+        for (button, item) in [(leading.sidebar, state.sidebar),
                                (mini, state.mini), (refresh, state.refresh),
                                (source, state.source), (account, state.account)] {
             button.setAccessibilityLabel(item.label)
@@ -213,7 +244,7 @@ private final class StationToolbar: NSObject, NSToolbarDelegate {
         item.autovalidates = false
         item.isBordered = false
         item.view = id == leftID ? leading : tools
-        item.label = id == leftID ? model.brand.label : model.account.label
+        item.label = id == leftID ? model.brand : model.account.label
         return item
     }
 }

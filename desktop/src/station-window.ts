@@ -81,7 +81,7 @@ export function nativeStationToolbar(app: HTMLElement) {
    const item = (selector: string) => action(strip.querySelector(selector));
    const menu = (selector: string) => Array.from(strip.querySelectorAll(selector+" > *"),action);
    next = JSON.stringify({
-    brand:item(".brand"), sidebar:item("#toggle-sidebar"),
+    brand:strip.querySelector(".brand")?.textContent?.trim(), sidebar:item("#toggle-sidebar"),
     mini:item('[data-action="mini-player"]'), refresh:item('[data-action="refresh"]'),
     source:item(".station-connection > button"), account:item("#user-btn"),
     sources:menu("#source-menu"), settings:menu("#user-menu"),

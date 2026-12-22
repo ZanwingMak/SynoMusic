@@ -8,7 +8,7 @@ export function accountStrip(profile:Profile|undefined, icon:(name:string)=>stri
   `<button type="button" data-action="${action}">${icon(glyph)}${escape(t(text))}</button>`;
  return `<div class="window-strip">
   <div class="station-brand">
-   <button type="button" class="brand" data-view="library"><img class="brand-mark" src="${appIcon}" alt="">Syno Music</button>
+   <span class="brand"><img class="brand-mark" src="${appIcon}" alt="">Syno Music</span>
    <button type="button" class="icon-button" id="toggle-sidebar" aria-controls="station-sidebar">${icon("panel-left")}</button>
   </div>
   <div class="window-tools">${windowTools}</div>

@@ -18,7 +18,7 @@
 }
 
 /* AppKit owns the complete title bar and constrains WebKit below it. */
-:root[data-skin=station][data-platform=darwin] { --station-sidebar:242px; }
+:root[data-skin=station][data-platform=darwin] { --station-sidebar:250px; }
 .station-native .window-strip { display:none; }
 :root[data-skin=station] #app.station-native:not(.mini-mode,.player-expanded) {
   border-top: 1px solid var(--line);
@@ -124,6 +124,8 @@
 [data-skin=station] .sidebar { padding:0 10px 8px; width:var(--station-sidebar); }
 [data-skin=station][data-tone=light] .sidebar { background:#f7f9fb; }
 [data-skin=station] .brand {
+  cursor:default;
+  pointer-events:none;
   height:30px;
   padding:0;
   white-space:nowrap;
