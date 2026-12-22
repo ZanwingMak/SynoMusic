@@ -18,7 +18,7 @@ type Options={
  items:Song[]; total:number; playlists:Playlist[]; rating:(id:string)=>number;
  escape:(text:string)=>string; collection:boolean; radio:string; favorites:string[]; playlistsPage:boolean;folder:boolean;pinEnabled:boolean; queueIndex?:number; queueSize?:number;
 };
-export function musicActions({items,total,playlists,rating,escape,collection,radio,favorites,playlistsPage,folder,pinEnabled,queueIndex,queueSize=0}:Options):string {
+export function musicActionMenu({items,total,playlists,rating,escape,collection,radio,favorites,playlistsPage,folder,pinEnabled,queueIndex,queueSize=0}:Options):string {
  const active=items.length>0, single=items.length===1, queue=queueIndex!==undefined;
  const score=active&&items.every(song=>rating(song.id)===rating(items[0].id))?rating(items[0].id):-1;
  const command=(name:string,label:string,enabled=active)=>
@@ -33,7 +33,6 @@ export function musicActions({items,total,playlists,rating,escape,collection,rad
   `<button role="menuitem" data-playlist-target="${escape(p.id)}" title="${escape(p.name)}">${escape(p.name)}</button>`
  ).join("")+command("selection-playlist","New Playlist",active||queueSize>0),active||queueSize>0);
  const download=command("selection-download","Download selected song(s)",items.some(s=>!["radio","local","podcast"].includes(s.profileID)));
- const filterTitle=escape(t("Filter by rating"));
  const pin=command("pin-selection",folder?"Pin current folder":"Pin selected items",pinEnabled);
  const folderIndex=folder&&!total&&!ratings.size;
  const stationActions=`${command("selection-play","Play")}${command("selection-last","Add selections to queue")}${command("selection-next","Add selections next to current")}<hr>
@@ -50,6 +49,16 @@ export function musicActions({items,total,playlists,rating,escape,collection,rad
    ${command("selection-last","Add selections to queue")}
    ${command("selection-next","Add selections next to current")}
    ${collection?"":`<hr>${info}`}<hr>${save}${download}${collection||folder?"<hr>"+pin:""}`;
+ return `<details class="track-menu action-menu">
+   <summary aria-haspopup="menu">${t("Action")}</summary>
+   <div role="menu">${commands}</div>
+  </details>`;
+}
+
+export function musicActions(options:Options):string {
+ const {total,queueIndex,playlistsPage,folder,radio,collection,escape}=options;
+ const queue=queueIndex!==undefined, folderIndex=folder&&!total&&!ratings.size;
+ const filterTitle=escape(t("Filter by rating"));
  return `<div class="music-actions">
   ${queue||playlistsPage||folderIndex?"":`<button class="button primary" data-action="play-all" ${total?"":"disabled"}>${playerIcon("play")}<span>${t("Play all")}</span></button>
   <button class="button" data-action="shuffle-all" ${total?"":"disabled"}>${playerIcon("shuffle")}<span>${t("Shuffle")}</span></button>`}
@@ -57,10 +66,7 @@ export function musicActions({items,total,playlists,rating,escape,collection,rad
    <summary title="${filterTitle}" aria-label="${filterTitle}">${filterIcon}</summary>
    <div>${ratingChoices(true)}</div>
   </details>`}
-  <details class="track-menu action-menu">
-   <summary aria-haspopup="menu">${t("Action")}</summary>
-   <div role="menu">${commands}</div>
-  </details>
+  ${musicActionMenu(options)}
   ${queue?"":`<button class="station-settings" data-action="show-settings">${t("Settings")}</button>`}
  </div>`;
 }

@@ -534,7 +534,8 @@ function closeTrackMenus(restoreFocus=false):void {
 
 /** 固定菜单在内容可视区域内，根据余量向上展开，底部操作不被播放条裁切。 */
 function bindStationTrackMenus(root:ParentNode=document):void {
- root.querySelectorAll<HTMLDetailsElement>(".track-menu").forEach(menu=>{
+ const menus=root instanceof HTMLDetailsElement?[root]:root.querySelectorAll<HTMLDetailsElement>(".track-menu");
+ menus.forEach(menu=>{
   menu.onclick=event=>{if((event.target as HTMLElement).closest("button:not([aria-haspopup])"))menu.open=false;};
   if(menu.closest(".music-actions,.catalog-search"))bindFlyouts(menu);
   if(menu.closest(".music-actions,.catalog-search"))menu.addEventListener("focusout",e=>{
@@ -697,6 +698,11 @@ function selectedPins():StationPin[]{
  return [...items.values()];
 }
 let selectionGroups:Map<string,Song[]>|undefined;
+const collectionTracks=new WeakMap<HTMLInputElement,Song[]>();
+function syncCollectionBox(box:HTMLInputElement,tracks:Song[]){
+ box.checked=tracks.every(song=>selected.has(song.id));
+ box.indeterminate=!box.checked&&tracks.some(song=>selected.has(song.id));
+}
 function bindCollectionSelection(root:HTMLElement=app){
  const family=familyRoute(view);
  const scoped=family&&family.album===undefined;
@@ -712,8 +718,8 @@ function bindCollectionSelection(root:HTMLElement=app){
   box.type="checkbox";
   box.className="album-select";
   box.setAttribute("aria-label",t("Select tracks")+" · "+(button.getAttribute("aria-label")||button.querySelector("strong")?.textContent||tracks[0].title));
-  box.checked=tracks.every(song=>selected.has(song.id));
-  box.indeterminate=!box.checked&&tracks.some(song=>selected.has(song.id));
+  collectionTracks.set(box,tracks);
+  syncCollectionBox(box,tracks);
   if(button.classList.contains("album-card")){
    const tile=document.createElement("div");
    tile.className="album-choice";
@@ -726,7 +732,7 @@ function bindCollectionSelection(root:HTMLElement=app){
    if(!box.checked){
     selected.clear();
     tracks.forEach(song=>selected.add(song.id));
-    render();
+    syncStationSelection();
    }
    openRowMenu(e);
   };
@@ -734,13 +740,44 @@ function bindCollectionSelection(root:HTMLElement=app){
    for(const song of tracks){
     if(box.checked)selected.add(song.id);else selected.delete(song.id);
    }
-   const key=button.dataset.view!;
-   render();
-   app.querySelector<HTMLInputElement>(`.content [data-view="${CSS.escape(key)}"] + .album-select`)?.focus({preventScroll:true});
+   syncStationSelection();
   };
  });
 }
-// Rows are recreated on selection. A native dblclick would be lost between renders.
+// Keep the virtual list, artwork, focus and both scroll offsets intact.
+// Only the action menu has commands that change with the selection.
+function syncStationSelection(){
+ if(stationQueue()){
+  app.querySelectorAll<HTMLElement>("[data-queue-index]").forEach(row=>
+   row.classList.toggle("queue-selected",Number(row.dataset.queueIndex)===queueSelection));
+ }else{
+  app.querySelectorAll<HTMLInputElement>("[data-select]").forEach(box=>{
+   const checked=selected.has(box.dataset.select!);
+   if(box.checked!==checked)box.checked=checked;
+  });
+  app.querySelectorAll<HTMLInputElement>(".album-select").forEach(box=>{
+   const tracks=collectionTracks.get(box);
+   if(tracks)syncCollectionBox(box,tracks);
+  });
+  app.querySelectorAll<HTMLInputElement>("[data-select-all]").forEach(syncSelectAll);
+  app.querySelectorAll<HTMLElement>(".selection-count").forEach(count=>count.textContent=selected.size?`${selected.size} ${t("Selected")}`:"");
+  app.querySelectorAll<HTMLElement>('[data-action="clear-selection"]').forEach(button=>button.hidden=!selected.size);
+ }
+ const old=app.querySelector(".music-actions .action-menu");
+ if(!old)return;
+ const template=document.createElement("template");
+ template.innerHTML=stationView(stationContext()).actionMenu();
+ const menu=template.content.firstElementChild as HTMLDetailsElement;
+ old.replaceWith(menu);
+ bindActions(menu);
+ bindPlaylistTargets(menu);
+ bindStationTrackMenus(menu);
+}
+function syncSelectAll(all:HTMLInputElement){
+ all.checked=shownSongs.length>0&&selected.size===shownSongs.length;
+ all.indeterminate=selected.size>0&&!all.checked;
+}
+
 let lastRowClick={key:"",time:0},rangeStart="";
 function secondClick(e:MouseEvent,key:string){
  const now=performance.now();
@@ -765,8 +802,8 @@ function bindStationRows(root:ParentNode){
   const all=document.createElement("input");
   all.type="checkbox";
   all.setAttribute("aria-label",t("Select all"));
-  all.checked=shownSongs.length>0&&selected.size===shownSongs.length;
-  all.indeterminate=selected.size>0&&!all.checked;
+  all.dataset.selectAll="";
+  syncSelectAll(all);
   all.onchange=()=>void action(all.checked?"select-all":"clear-selection");
   head.replaceChildren(all);
  }
@@ -794,10 +831,7 @@ function bindStationRows(root:ParentNode){
     rangeStart=id;
     if(toggle&&selected.has(id))selected.delete(id);else selected.add(id);
    }
-   const scroll=table.scrollLeft;
-   render();
-   const next=app.querySelector<HTMLElement>('.song-table[data-columns="track"]');
-   if(next)next.scrollLeft=scroll;
+   syncStationSelection();
    if(context)openRowMenu(e);
   };
   row.addEventListener("click",select,true);
@@ -1539,7 +1573,11 @@ async function action(name:string):Promise<void>{
  if(name==="audio-settings"){audioSettings();return;}
  if(name==="now-playing"){if(miniMode){await action("mini-player");return;}if(!queue[current])return;nowPlaying=!nowPlaying;if(nowPlaying)panel="";if(nowPlaying)requestLyrics();render();return;}
  if(name==="queue-selected"){enqueue(shownSongs.filter(song=>selected.has(song.id)));return;}
- if(name==="select-all"){shownSongs.forEach(song=>selected.add(song.id));render();return;}if(name==="clear-selection"){selected.clear();render();return;}
+ if(name==="select-all"||name==="clear-selection"){
+  if(name==="select-all")shownSongs.forEach(song=>selected.add(song.id));else selected.clear();
+  if(stationActive())syncStationSelection();else render();
+  return;
+ }
  if(name==="queue-next-all"||name==="queue-last-all"){enqueue(shownSongs,name==="queue-next-all");return;}
  if(name==="rename-playlist"){renamePlaylist();return;}
  if(name==="save-queue"){playlistModal(queue,true);return;}
@@ -1580,11 +1618,17 @@ function bindRowControls(root:ParentNode){
  if(stationActive())bindStationRows(root);
  bindReorderRows(root,'.song-row[data-reorderable="true"]',async(from,to)=>{const playlist=state.playlists.find(item=>item.id===view.slice(9));if(!playlist)return;if((state.settings[libraryPreference("librarySort")]||"default")!=="default"){toast(t("Use default order to rearrange"));return;}const list=[...playlist.songs],start=list.findIndex(song=>song.id===from.dataset.songId),end=list.findIndex(song=>song.id===to.dataset.songId);if(start<0||end<0)return;const [song]=list.splice(start,1);list.splice(end,0,song);await updatePlaylist({...playlist,songs:list});});
  root.querySelectorAll<HTMLElement>("[data-view]").forEach(node=>node.onclick=()=>void run(async()=>{const target=node.dataset.songSource;if(target&&target!==source){if(target!=="local"&&!state.profiles.some(profile=>profile.id===target)){toast(t("Music source is unavailable. Reconnect it in Settings."));return;}if(reconnectIfNeeded(target))return;await loadSource(target);}await navigate(node.dataset.view!);}));
- root.querySelectorAll<HTMLElement>("[data-action]").forEach(node=>node.onclick=()=>void run(()=>action(node.dataset.action!)));
+ bindActions(root);
  root.querySelectorAll<HTMLElement>("[data-listen]").forEach(node=>node.onclick=()=>void run(()=>listenToSong(node.dataset.listen!)));
  root.querySelectorAll<HTMLElement>("[data-play]").forEach(node=>node.onclick=()=>void run(async()=>{const list=libraryDashboard()?favoriteSongs():shownSongs;await playList(list,false,list.findIndex(s=>s.id===node.dataset.play));}));
  root.querySelectorAll<HTMLElement>("[data-favorite]").forEach(node=>node.onclick=()=>void run(async()=>{const id=node.dataset.favorite!,song=[...shownSongs,...queue,...favoriteSongs()].find(song=>song.id===id),enabled=demo?!state.favorites.includes(id):await Service.toggleFavorite(id);state.favorites=state.favorites.filter(value=>value!==id);if(enabled)state.favorites.push(id);state.favoriteSongs=state.favoriteSongs.filter(song=>song.id!==id);if(enabled&&song)state.favoriteSongs.push(song);render();}));
- root.querySelectorAll<HTMLInputElement>("[data-select]").forEach(node=>node.onchange=()=>{if(node.checked)selected.add(node.dataset.select!);else selected.delete(node.dataset.select!);const focus=node.dataset.select;render();document.querySelector<HTMLInputElement>(`[data-select="${CSS.escape(focus!)}"]`)?.focus();});
+ root.querySelectorAll<HTMLInputElement>("[data-select]").forEach(node=>node.onchange=()=>{
+  const id=node.dataset.select!;
+  if(node.checked)selected.add(id);else selected.delete(id);
+  if(stationActive()){syncStationSelection();return;}
+  render();
+  document.querySelector<HTMLInputElement>(`[data-select="${CSS.escape(id)}"]`)?.focus();
+ });
  root.querySelectorAll<HTMLElement>("[data-add]").forEach(node=>node.onclick=()=>playlistModal([...shownSongs,...favoriteSongs()].filter((song,index,list)=>song.id===node.dataset.add&&list.findIndex(item=>item.id===song.id)===index)));
  root.querySelectorAll<HTMLElement>("[data-queue],[data-queue-last]").forEach(node=>node.onclick=()=>{const id=node.dataset.queue||node.dataset.queueLast;enqueue([...shownSongs,...favoriteSongs()].filter((song,index,list)=>song.id===id&&list.findIndex(item=>item.id===id)===index),!!node.dataset.queue);});
  root.querySelectorAll<HTMLElement>("[data-download]").forEach(node=>node.onclick=()=>{const id=node.dataset.download!;if(id===activeDownload||downloadJobs.includes(id))return;downloadJobs.push(id);void processDownloads();});
@@ -1594,12 +1638,11 @@ function bindRowControls(root:ParentNode){
   const start=()=>void run(()=>play(i));
   if(!stationQueue()){node.onclick=start;return;}
   node.classList.toggle("queue-selected",i===queueSelection);
-  node.oncontextmenu=e=>{e.preventDefault();queueSelection=i;render();openRowMenu(e);};
+  node.oncontextmenu=e=>{e.preventDefault();queueSelection=i;syncStationSelection();openRowMenu(e);};
   node.onclick=e=>{
    if(e.detail===0||secondClick(e,'queue:'+i)){start();return;}
    queueSelection=i;
-   const top=app.querySelector(".queue-list")!.scrollTop;
-   render();app.querySelector(".queue-list")!.scrollTop=top;
+   syncStationSelection();
   };
  });
 }
@@ -1617,12 +1660,11 @@ function bindUpstreamControls(){
  document.querySelector<HTMLSelectElement>("#source")!.onchange=e=>{const input=e.target as HTMLSelectElement;if(reconnectIfNeeded(input.value)){input.value=source;return;}view="library";void run(()=>loadSource(input.value));};
 }
 
-function bindStationControls(){
- bindGenreArt();
- bindAccountMenu(app);
- bindStationSidebar(app,stationQueue(),()=>void action("queue"),refreshToolbar);
- app.querySelectorAll<HTMLButtonElement>("[data-unpin]").forEach(b=>b.onclick=()=>savePins(pins().filter((_,i)=>i!==Number(b.dataset.unpin))));
- app.querySelectorAll<HTMLButtonElement>("[data-playlist-target]").forEach(button=>button.onclick=()=>void run(async()=>{
+function bindActions(root:ParentNode){
+ root.querySelectorAll<HTMLElement>("[data-action]").forEach(node=>node.onclick=()=>void run(()=>action(node.dataset.action!)));
+}
+function bindPlaylistTargets(root:ParentNode){
+ root.querySelectorAll<HTMLButtonElement>("[data-playlist-target]").forEach(button=>button.onclick=()=>void run(async()=>{
   const playlist=state.playlists.find(p=>p.id===button.dataset.playlistTarget&&!p.smart);
   if(!playlist)return;
   const items=actionTracks();
@@ -1631,6 +1673,14 @@ function bindStationControls(){
   const songs=[...playlist.songs,...added.filter(s=>!seen.has(s.id)&&seen.add(s.id))];
   await updatePlaylist({...playlist,songs});toast(playlist.name);
  }));
+}
+
+function bindStationControls(){
+ bindGenreArt();
+ bindAccountMenu(app);
+ bindStationSidebar(app,stationQueue(),()=>void action("queue"),refreshToolbar);
+ app.querySelectorAll<HTMLButtonElement>("[data-unpin]").forEach(b=>b.onclick=()=>savePins(pins().filter((_,i)=>i!==Number(b.dataset.unpin))));
+ bindPlaylistTargets(app);
  bindCollectionSelection();
  bindRatingFilter(app,()=>{selected.clear();render();app.querySelector(".content")?.scrollTo(0,0);});
  document.querySelectorAll<HTMLButtonElement>("button[data-layout]").forEach(button=>button.onclick=()=>void run(async()=>{

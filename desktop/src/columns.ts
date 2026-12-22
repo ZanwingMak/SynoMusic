@@ -41,7 +41,7 @@ export function columnSet<K extends string>(kind:string,labels:Record<K,string>,
      return weight?`minmax(${min}px,${weight}fr)`:`${min}px`;
    });
    if(kind!=="track")return `42px ${widths.join(" ")} var(--catalog-actions,36px)`;
-  return `42px ${widths.join(" ")} minmax(calc(var(--song-actions-width,70px) + ${layout.visible.includes("title" as K)?0:32}px),auto)`;
+  return `50px ${widths.join(" ")} minmax(calc(var(--song-actions-width,70px) + ${layout.visible.includes("title" as K)?0:32}px),auto)`;
  }
  function header(sort:string,descending:boolean) {
    return `<div class="song-row table-header"><span>${kind==="track"?"#":""}</span>${columns().map(k=>
