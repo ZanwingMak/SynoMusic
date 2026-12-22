@@ -334,6 +334,10 @@ export const Service = {
   setStationRatings(ids: string[], rating: number): Promise<number> {
     return call("Service.SetStationRatings", ids, rating);
   },
+  /** SetStationToolbar installs the macOS toolbar or restores the original window for an empty state. */
+  setStationToolbar(state: string): Promise<boolean> {
+    return call("Service.SetStationToolbar", state);
+  },
   /**
    * SignOut disconnects this device only. Keep the saved profile and keychain entry.
    * A false result means that the remote session could not be confirmed closed.
@@ -390,4 +394,5 @@ export const events = {
   navigationCommand: event<string>("navigationCommand"),
   playbackCommand: event<string>("playbackCommand"),
   seekCommand: event<number>("seekCommand"),
+  stationToolbarCommand: event<number>("stationToolbarCommand"),
 } as const;

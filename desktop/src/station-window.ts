@@ -1,24 +1,11 @@
+import { Service, events } from "./mygo";
 import { t } from "./i18n";
 
 const sidebarKey = "synomusic.station.sidebarHidden";
 let collapsed = false;
 try { collapsed = localStorage.getItem(sidebarKey) === "true"; } catch { /* Session only. */ }
 
-// mygo reports the native inset in windowed mode and zero in full screen.
-// AppKit can temporarily reveal the controls without changing the window size.
-export function watchStationTitlebar(app: HTMLElement, signal: AbortSignal) {
- function trackEdge(event: PointerEvent) {
-  if (event.clientY <= 7) app.classList.add("station-reveal");
-  else if (event.clientY >= 48) clear();
- }
- function clear() { app.classList.remove("station-reveal"); }
- window.addEventListener("pointermove", trackEdge, {signal});
- document.documentElement.addEventListener("pointerleave", trackEdge, {signal});
- window.addEventListener("blur", clear, {signal});
- signal.addEventListener("abort", clear, {once:true});
-}
-
-export function bindStationSidebar(app: HTMLElement, inQueue: boolean, closeQueue: () => void) {
+export function bindStationSidebar(app: HTMLElement, inQueue: boolean, closeQueue: () => void, refresh: () => void) {
  const button = app.querySelector<HTMLButtonElement>("#toggle-sidebar");
  if (!button) return;
  const sidebar = app.querySelector<HTMLElement>("#station-sidebar")!;
@@ -44,7 +31,66 @@ export function bindStationSidebar(app: HTMLElement, inQueue: boolean, closeQueu
   collapsed = inQueue ? false : !collapsed;
   try { localStorage.setItem(sidebarKey, String(collapsed)); } catch { /* Session only. */ }
   if (inQueue) closeQueue();
-  else sync();
+  else { sync(); refresh(); }
  };
  sync();
+}
+
+// Reuse the web toolbar's localized commands and permissions. Only display
+// labels and small integer IDs cross the bridge, never connection credentials.
+export function nativeStationToolbar(app: HTMLElement) {
+ const ids = new Map<string, number>();
+ const buttons = new Map<number, HTMLButtonElement>();
+ events.stationToolbarCommand.on(id => {
+  const button = buttons.get(id);
+  if (button?.isConnected && !button.closest("[inert]")) button.click();
+ });
+
+ let desired = "", pending = false;
+ async function apply() {
+  pending = true;
+  try {
+   let sent: string;
+   do {
+    sent = desired;
+    const active = await Service.setStationToolbar(sent);
+    app.classList.toggle("station-native", active);
+   } while (sent !== desired);
+  } catch {
+   app.classList.remove("station-native");
+   desired = "";
+  } finally { pending = false; }
+ }
+
+ return () => {
+  const strip = app.querySelector<HTMLElement>(".window-strip");
+  buttons.clear();
+  let next = "";
+  if (strip) {
+   const action = (node: Element | null) => {
+    if (!(node instanceof HTMLButtonElement)) return {id:-1,label:"",checked:false};
+    const key = node.dataset.switchSource ? "source:"+node.dataset.switchSource :
+     node.id || node.dataset.action || "view:"+node.dataset.view;
+    if (!ids.has(key)) ids.set(key, ids.size);
+    const id = ids.get(key)!;
+    buttons.set(id, node);
+    const label = node.textContent?.trim() || node.getAttribute("aria-label") || node.title;
+    const checked = node.getAttribute("aria-pressed")==="true" || node.getAttribute("aria-expanded")==="true";
+    return {id,label,checked};
+   };
+   const item = (selector: string) => action(strip.querySelector(selector));
+   const menu = (selector: string) => Array.from(strip.querySelectorAll(selector+" > *"),action);
+   next = JSON.stringify({
+    brand:item(".brand"), sidebar:item("#toggle-sidebar"),
+    mini:item('[data-action="mini-player"]'), refresh:item('[data-action="refresh"]'),
+    source:item(".station-connection > button"), account:item("#user-btn"),
+    sources:menu("#source-menu"), settings:menu("#user-menu"),
+    sidebarWidth:parseFloat(getComputedStyle(app).getPropertyValue("--station-sidebar")),
+    appearance:document.documentElement.dataset.appearance || "system", blocked:strip.inert
+   });
+  }
+  if (desired === next) return;
+  desired = next;
+  if (!pending) void apply();
+ };
 }

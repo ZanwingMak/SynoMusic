@@ -14,7 +14,7 @@ import "./skins.css";
 import "./player.css";
 import "./interaction.css";
 import {upstreamView} from "./upstream-view";
-import {bindStationSidebar,watchStationTitlebar} from "./station-window";
+import {bindStationSidebar,nativeStationToolbar} from "./station-window";
 import {stationView} from "./station-view";
 import {setStationStyles} from "./station-styles";
 import {trackColumns} from "./columns";
@@ -130,6 +130,7 @@ function libraryPreference(key:"librarySort"|"sortDescending"|"favoritesScope"){
 }
 let activeInterface:boolean|undefined;
 let stationEvents:AbortController|undefined;
+let refreshToolbar=()=>{};
 let genreEpoch=0;
 const importedRatings=new Map<string,number>();
 function resetGenres(){
@@ -185,7 +186,6 @@ function syncInterface(){
  }
  stationEvents=new AbortController();
  const {signal}=stationEvents;
- if(platform==="darwin")watchStationTitlebar(app,signal);
  window.addEventListener("blur",()=>dismissAccountMenu(),{signal});
  document.addEventListener("pointerdown",event=>{
   if(!(event.target as Element).closest(".window-strip .account,.station-connection"))dismissAccountMenu();
@@ -945,7 +945,7 @@ function render(): void {
  app.dataset.playing=String(rendered.playing);
  app.querySelectorAll<HTMLElement>(".sidebar,.workspace").forEach(node=>node.inert=rendered.expanded||miniMode);
  if(modalOpen&&modalRoot){document.querySelector("#modal-root")!.replaceWith(modalRoot);setModalBackground(true);}
- createIcons({icons});bind();bindVisuals();bindLyricControls();
+ createIcons({icons});bind();bindVisuals();bindLyricControls();refreshToolbar();
  document.querySelector(".sidebar nav")?.scrollTo(0,navigationScroll);
  if(modalOpen&&focused?.isConnected)focused.focus({preventScroll:true});
  if(station){
@@ -1285,6 +1285,7 @@ function playlistModal(items:Song[],createNew=false):void {
 /** 弹层打开时隐藏背景交互，关闭时恢复播放器当前模式的可访问状态。 */
 function setModalBackground(blocked:boolean):void {
  for(const child of app.children){if(child.id!=="modal-root")(child as HTMLElement).inert=blocked||((rendered.expanded||miniMode)&&child.matches(".sidebar,.workspace"));}
+ refreshToolbar();
 }
 /** 显示原生窗口中的可关闭表单弹层。 */
 function modal(content: string): void { if(!document.querySelector(".modal-backdrop"))modalFocus=document.activeElement as HTMLElement;const root=document.querySelector("#modal-root")!;setModalBackground(true);root.innerHTML=`<div class="modal-backdrop"><section role="dialog" aria-modal="true" aria-labelledby="modal-heading" class="modal">${content}</section></div>`;const heading=root.querySelector("h2");if(heading)heading.id="modal-heading";createIcons({icons});root.querySelector<HTMLElement>("input,textarea,select,button")?.focus();root.querySelectorAll<HTMLElement>("[data-action]").forEach(node=>node.onclick=()=>void run(()=>action(node.dataset.action!)));bindRatingActions(root); }
@@ -1619,7 +1620,7 @@ function bindUpstreamControls(){
 function bindStationControls(){
  bindGenreArt();
  bindAccountMenu(app);
- bindStationSidebar(app,stationQueue(),()=>void action("queue"));
+ bindStationSidebar(app,stationQueue(),()=>void action("queue"),refreshToolbar);
  app.querySelectorAll<HTMLButtonElement>("[data-unpin]").forEach(b=>b.onclick=()=>savePins(pins().filter((_,i)=>i!==Number(b.dataset.unpin))));
  app.querySelectorAll<HTMLButtonElement>("[data-playlist-target]").forEach(button=>button.onclick=()=>void run(async()=>{
   const playlist=state.playlists.find(p=>p.id===button.dataset.playlistTarget&&!p.smart);
@@ -1759,7 +1760,13 @@ async function start(): Promise<void> {
  restoreSkin();
  state.settings.skin=document.documentElement.dataset.skin||"station";
  setStationStyles(stationActive());
- observeSystemAppearance(()=>state.settings,startSpectrum);render();attachAudio();try{if(demo){demoState();applySettings();}else{platform=await Service.platform();cloudSupported=await Service.cloudSupported();await refreshState();audio.volume=Math.min(1,Math.max(0,Number(state.settings.volume??"0.7")||0));source=state.settings.source||state.profiles[0]?.id||"local";if(source!=="local"&&(state.signedOut?.includes(source)||!state.profiles.some(profile=>profile.id===source)))source="local";registerSongs([...state.cached,...state.imports,...state.history,...state.playlists.flatMap(list=>list.songs),...state.favoriteSongs]);cachedSongs=await Service.downloads();songs=await Service.cachedLibrary(source);registerSongs(songs);restorePlayback();busy=false;render();const profile=source,generation=loadGeneration;void(async()=>{try{const result=await Service.songs(profile);if(generation===loadGeneration&&source===profile){songs=result;registerSongs(result);render();void loadStationGenres(profile,generation);}}catch(e){if(generation===loadGeneration&&source===profile&&!requiresDSMCode(profile,e))toast(songs.length?t("Using saved library. Server unavailable."):String(e));}})();}}catch(e){error=errorText(e);}finally{busy=false;render();}
+ observeSystemAppearance(()=>state.settings,startSpectrum);render();attachAudio();try{if(demo){demoState();applySettings();}else{platform=await Service.platform();
+  if(platform==="darwin"){
+   document.documentElement.dataset.platform=platform;
+   refreshToolbar=nativeStationToolbar(app);
+   refreshToolbar();
+  }
+  cloudSupported=await Service.cloudSupported();await refreshState();audio.volume=Math.min(1,Math.max(0,Number(state.settings.volume??"0.7")||0));source=state.settings.source||state.profiles[0]?.id||"local";if(source!=="local"&&(state.signedOut?.includes(source)||!state.profiles.some(profile=>profile.id===source)))source="local";registerSongs([...state.cached,...state.imports,...state.history,...state.playlists.flatMap(list=>list.songs),...state.favoriteSongs]);cachedSongs=await Service.downloads();songs=await Service.cachedLibrary(source);registerSongs(songs);restorePlayback();busy=false;render();const profile=source,generation=loadGeneration;void(async()=>{try{const result=await Service.songs(profile);if(generation===loadGeneration&&source===profile){songs=result;registerSongs(result);render();void loadStationGenres(profile,generation);}}catch(e){if(generation===loadGeneration&&source===profile&&!requiresDSMCode(profile,e))toast(songs.length?t("Using saved library. Server unavailable."):String(e));}})();}}catch(e){error=errorText(e);}finally{busy=false;render();}
  if(!demo&&platform==="darwin"&&cloudSupported&&state.settings.icloud==="true"){void run(async()=>{await Service.syncCloud();await refreshState();render();});setInterval(()=>{if(document.visibilityState==="visible")void run(async()=>{await Service.syncCloud();await refreshState();});},300000);}
  if(!demo){syncNowPlaying();events.playbackCommand.on(command=>void run(()=>action(command)));events.navigationCommand.on(destination=>void run(()=>navigate(destination)));events.seekCommand.on(position=>seekPosition(position));}
  window.addEventListener("pagehide",savePlayback);

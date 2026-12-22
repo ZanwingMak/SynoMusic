@@ -14,11 +14,12 @@
 .station-sidebar-hidden > .sidebar { visibility:hidden; }
 @media (prefers-reduced-motion:no-preference) {
   #app:not(.mini-mode,.player-expanded,.station-queue) { transition:grid-template-columns 180ms ease; }
-  .station-brand { transition:transform 180ms ease; }
 }
 
-/* One fixed row for native window controls and account actions in both window modes. */
-:root[data-skin=station] #app:not(.mini-mode,.player-expanded) {
+/* AppKit owns the complete title bar and constrains WebKit below it. */
+:root[data-skin=station][data-platform=darwin] { --station-sidebar:242px; }
+.station-native .window-strip { display:none; }
+:root[data-skin=station] #app:not(.mini-mode,.player-expanded,.station-native) {
   padding-top: var(--station-inset);
 }
 .window-strip {
@@ -41,13 +42,15 @@
   display:flex;
   align-items:center;
   gap:12px;
+  width:calc(var(--station-sidebar) - 24px);
+  justify-content:center;
   margin-right:auto;
   --app-region:no-drag;
 }
 [data-platform=darwin] .station-brand {
-  transform:translateX(max(var(--mygo-titlebar-inset-left,76px),var(--station-reveal,0px)));
+  padding-left:var(--mygo-titlebar-inset-left,70px);
 }
-.station-reveal { --station-reveal:76px; }
+.station-brand > * { flex:none; }
 #toggle-sidebar { width:30px; height:30px; border-radius:6px; }
 #toggle-sidebar svg { width:20px; height:20px; stroke-width:1.75; }
 #toggle-sidebar:hover, #toggle-sidebar[aria-expanded=false] { color:var(--accent); background:var(--soft); }
