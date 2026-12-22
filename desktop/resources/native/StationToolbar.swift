@@ -18,8 +18,8 @@ private struct ToolbarState: Decodable {
 
 private typealias Command = @convention(c) (Int32) -> Void
 
-// The toolbar places this item after the window buttons. Centre its contents
-// within the remaining sidebar space, without ever covering those buttons.
+// AppKit places this item after the window buttons. Keep equal outer insets
+// over the sidebar and let the gap shrink when the window buttons appear.
 private final class BrandView: NSView {
     let brand = NSButton(title: "Syno Music", target: nil, action: nil)
     let sidebar = NSButton()
@@ -48,12 +48,13 @@ private final class BrandView: NSView {
     override func layout() {
         super.layout()
         let start = convert(.zero as NSPoint, to: nil).x
-        let width: CGFloat = 146
-        let centered = (columnWidth - width) / 2
-        let available = (columnWidth - start - width) / 2
-        let x = max(0, (centered >= start ? centered - start : available).rounded())
+        let inset: CGFloat = 26
+        let toggleWidth: CGFloat = 26
+        let x = max(0, inset - start)
         brand.frame = NSRect(x: x, y: 0, width: 114, height: 28)
-        sidebar.frame = NSRect(x: x + 120, y: 0, width: 26, height: 28)
+        let right = min(bounds.width, columnWidth - inset - start)
+        let toggleX = max(brand.frame.maxX + 6, right - toggleWidth)
+        sidebar.frame = NSRect(x: toggleX, y: 0, width: toggleWidth, height: 28)
     }
 }
 

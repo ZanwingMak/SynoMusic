@@ -4,6 +4,7 @@
 :root[data-skin=station] {
   --station-bar: #00c8b6;
   --station-header: 46px;
+  --station-content-inset: 24px;
   --station-inset: 48px;
   --station-sidebar: 214px;
   --player-height: 74px;
@@ -19,6 +20,9 @@
 /* AppKit owns the complete title bar and constrains WebKit below it. */
 :root[data-skin=station][data-platform=darwin] { --station-sidebar:242px; }
 .station-native .window-strip { display:none; }
+:root[data-skin=station] #app.station-native:not(.mini-mode,.player-expanded) {
+  border-top: 1px solid var(--line);
+}
 :root[data-skin=station] #app:not(.mini-mode,.player-expanded,.station-native) {
   padding-top: var(--station-inset);
 }
@@ -43,7 +47,7 @@
   align-items:center;
   gap:12px;
   width:calc(var(--station-sidebar) - 24px);
-  justify-content:center;
+  justify-content:space-around;
   margin-right:auto;
   --app-region:no-drag;
 }
@@ -195,8 +199,18 @@
   padding: 0 24px 0 16px;
   gap: 8px;
   background: var(--surface);
-  border-color: var(--line);
+  border-bottom-color: transparent;
+  position: relative;
   backdrop-filter: none;
+}
+:root[data-skin=station] .toolbar::after {
+  content: "";
+  position: absolute;
+  inset-inline: var(--station-content-inset);
+  bottom: -1px;
+  height: 1px;
+  background: var(--line);
+  pointer-events: none;
 }
 [data-skin=station] .toolbar .icon-button { width: 36px; height: 36px; }
 [data-skin=station] .toolbar .icon-button svg { width: 18px; height: 18px; }
@@ -206,7 +220,7 @@
 [data-skin=station] .breadcrumbs strong { color: var(--accent); font-size: 16px; font-weight: 620; letter-spacing: -.3px; max-width: 100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 [data-skin=station] .toolbar > .icon-button { width: 32px; height: 32px; }
 [data-skin=station] .layout-picker { order: 2; }
-[data-skin=station] .content { padding: 16px 24px 28px; }
+[data-skin=station] .content { padding: 16px var(--station-content-inset) 28px; }
 [data-skin=station] .button:not(.subtle,.glass) {
   min-height: 31px;
   padding: 6px 13px;
@@ -464,7 +478,7 @@
 .station-output .station-popup svg { color: var(--seek-color); width: 16px; height: 16px; }
 [data-skin-preview=station] .skin-preview-player { background: var(--station-bar,#00c8b6); --accent: white; --line: #ffffff60; }
 @media (max-width:1100px) {
-  [data-skin=station] .content { padding-inline: 16px; }
+  :root[data-skin=station] { --station-content-inset: 16px; }
 }
 @media (max-width:850px) {
   .station-player .station-group { gap: 8px; padding: 0 10px; }
