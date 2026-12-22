@@ -751,15 +751,14 @@ function syncStationSelection(){
   app.querySelectorAll<HTMLElement>("[data-queue-index]").forEach(row=>
    row.classList.toggle("queue-selected",Number(row.dataset.queueIndex)===queueSelection));
  }else{
-  app.querySelectorAll<HTMLInputElement>("[data-select]").forEach(box=>{
-   const checked=selected.has(box.dataset.select!);
-   if(box.checked!==checked)box.checked=checked;
+  app.querySelectorAll<HTMLElement>(".song-row[data-song-id]").forEach(row=>{
+   const value=String(selected.has(row.dataset.songId!));
+   if(row.getAttribute("aria-selected")!==value)row.setAttribute("aria-selected",value);
   });
   app.querySelectorAll<HTMLInputElement>(".album-select").forEach(box=>{
    const tracks=collectionTracks.get(box);
    if(tracks)syncCollectionBox(box,tracks);
   });
-  app.querySelectorAll<HTMLInputElement>("[data-select-all]").forEach(syncSelectAll);
   app.querySelectorAll<HTMLElement>(".selection-count").forEach(count=>count.textContent=selected.size?`${selected.size} ${t("Selected")}`:"");
   app.querySelectorAll<HTMLElement>('[data-action="clear-selection"]').forEach(button=>button.hidden=!selected.size);
  }
@@ -773,11 +772,6 @@ function syncStationSelection(){
  bindPlaylistTargets(menu);
  bindStationTrackMenus(menu);
 }
-function syncSelectAll(all:HTMLInputElement){
- all.checked=shownSongs.length>0&&selected.size===shownSongs.length;
- all.indeterminate=selected.size>0&&!all.checked;
-}
-
 let lastRowClick={key:"",time:0},rangeStart="";
 function secondClick(e:MouseEvent,key:string){
  const now=performance.now();
@@ -795,38 +789,34 @@ function openRowMenu(e:MouseEvent){
 }
 function bindStationRows(root:ParentNode){
  if(!stationActive()||stationQueue())return;
- const table=app.querySelector<HTMLElement>('.song-table[data-columns="track"]');
- if(!table)return;
- const head=table.querySelector(".table-header > .station-track-check");
- if(root===document&&head&&!libraryDashboard()){
-  const all=document.createElement("input");
-  all.type="checkbox";
-  all.setAttribute("aria-label",t("Select all"));
-  all.dataset.selectAll="";
-  syncSelectAll(all);
-  all.onchange=()=>void action(all.checked?"select-all":"clear-selection");
-  head.replaceChildren(all);
- }
- root.querySelectorAll<HTMLElement>("[data-song-id]").forEach(row=>{
+ const tiles=!!app.querySelector(".track-tiles[data-columns=track]");
+ root.querySelectorAll<HTMLElement>(".song-row[data-song-id]").forEach(row=>{
   const id=row.dataset.songId!;
+  // A macOS Control-click may dispatch contextmenu instead of (or before) click.
+  let handledControl=false;
+  row.addEventListener("pointerdown",()=>{handledControl=false;});
   const select=(e:MouseEvent)=>{
    const target=e.target as HTMLElement;
-   const context=e.type==="contextmenu";
-   if(!context&&table.classList.contains("track-tiles"))return;
-   if(target.closest(".track-number,.station-track-check,.station-control-slot,.song-actions")||(!context&&(!e.detail||target.closest("img,.album-text"))))return;
+   if(target.closest(".station-control-slot,.song-actions"))return;
+   const context=e.type==="contextmenu"&&!e.ctrlKey;
+   const toggle=e.metaKey||e.ctrlKey;
+   if(e.type==="click"&&!e.detail)return;
+   if(!context&&!toggle&&!e.shiftKey&&(target.closest(".album-text")||tiles&&target.closest(".song-info")))return;
    e.preventDefault();e.stopPropagation();
+   if(handledControl)return;
+   handledControl=e.ctrlKey;
    if(context&&selected.has(id)){openRowMenu(e);return;}
    if(!context&&secondClick(e,view+":"+id)){
     const list=libraryDashboard()?favoriteSongs():shownSongs;
     void run(()=>playList(list,false,list.findIndex(song=>song.id===id)));
     return;
    }
-   const toggle=e.metaKey||e.ctrlKey;
-   const from=e.shiftKey?shownSongs.findIndex(song=>song.id===rangeStart):-1;
+   const list=libraryDashboard()?orderSongs(favoriteSongs().slice(0,5)):shownSongs;
+   const from=e.shiftKey&&rangeStart?list.findIndex(song=>song.id===rangeStart):-1;
+   const to=from>=0?list.findIndex(song=>song.id===id):-1;
    if(!toggle)selected.clear();
-   if(from>=0){
-    const to=shownSongs.findIndex(song=>song.id===id);
-    shownSongs.slice(Math.min(from,to),Math.max(from,to)+1).forEach(song=>selected.add(song.id));
+   if(from>=0&&to>=0){
+    for(let i=Math.min(from,to);i<=Math.max(from,to);i++)selected.add(list[i].id);
    }else{
     rangeStart=id;
     if(toggle&&selected.has(id))selected.delete(id);else selected.add(id);
@@ -1579,7 +1569,10 @@ async function action(name:string):Promise<void>{
  if(name==="queue-selected"){enqueue(shownSongs.filter(song=>selected.has(song.id)));return;}
  if(name==="select-all"||name==="clear-selection"){
   if(name==="select-all")shownSongs.forEach(song=>selected.add(song.id));else selected.clear();
-  if(stationActive())syncStationSelection();else render();
+  if(stationActive()){
+   rangeStart="";lastRowClick.key="";
+   syncStationSelection();
+  }else render();
   return;
  }
  if(name==="queue-next-all"||name==="queue-last-all"){enqueue(shownSongs,name==="queue-next-all");return;}
@@ -1629,7 +1622,6 @@ function bindRowControls(root:ParentNode){
  root.querySelectorAll<HTMLInputElement>("[data-select]").forEach(node=>node.onchange=()=>{
   const id=node.dataset.select!;
   if(node.checked)selected.add(id);else selected.delete(id);
-  if(stationActive()){syncStationSelection();return;}
   render();
   document.querySelector<HTMLInputElement>(`[data-select="${CSS.escape(id)}"]`)?.focus();
  });
@@ -1843,6 +1835,9 @@ async function start(): Promise<void> {
   }
   if(e.key==="Escape"&&document.querySelector(".track-menu[open]")){e.preventDefault();closeTrackMenus(true);return;}
   const editing=(e.target as HTMLElement).matches("input,textarea,select,[contenteditable]");const shortcut=!editing?Object.entries(shortcuts(state.settings)).find(([,chord])=>chord===shortcutChord(e))?.[0]:undefined;if(shortcut&&!((e.target as HTMLElement).closest("button,a,summary")&&!e.metaKey&&!e.ctrlKey&&!e.altKey)){e.preventDefault();void run(()=>action(shortcut));return;}
+  if(e.key==="Escape"&&!editing&&stationActive()&&!stationQueue()&&!nowPlaying&&selected.size&&app.querySelector(".song-row[data-song-id]")){
+   e.preventDefault();void action("clear-selection");return;
+  }
   if(stationActive()&&shortcutChord(e)==="Primary+KeyB"&&(!editing||(e.target as HTMLElement).id==="search")){
    const toggle=app.querySelector<HTMLButtonElement>("#toggle-sidebar");
    if(toggle){e.preventDefault();if(!e.repeat)toggle.click();return;}

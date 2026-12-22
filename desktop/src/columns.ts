@@ -42,11 +42,11 @@ export function columnSet<K extends string>(kind:string,labels:Record<K,string>,
      return weight?`minmax(${min}px,${weight}fr)`:`${min}px`;
    });
    if(kind!=="track")return `42px ${widths.join(" ")} var(--catalog-actions,36px)`;
-   return `36px var(--index-width,32px) 34px ${widths.join(" ")} var(--song-actions-width,70px)`;
+   return `34px var(--index-width,32px) ${widths.join(" ")} var(--song-actions-width,70px)`;
  }
  function header(sort:string,descending:boolean) {
    const leading=kind==="track"
-     ? `<span class="station-track-check"></span><span class="station-index">#</span><span class="station-control-slot">${trackSpeaker}</span>`
+     ? `<span class="station-control-slot">${trackSpeaker}</span><span class="station-index">#</span>`
      : "<span></span>";
    return `<div class="song-row table-header">${leading}${columns().map(k=>
      `<div class="column" data-field="${k}"><button type="button" title="${t(labels[k])}" data-sort="${k}">${t(labels[k])}${sort===k?(descending?" ▾":" ▴"):""}</button><span class="resize-column" role="separator" aria-orientation="vertical" aria-label="${t(labels[k])}" tabindex="0"></span></div>`
