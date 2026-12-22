@@ -14,6 +14,7 @@ import "./skins.css";
 import "./player.css";
 import "./interaction.css";
 import {upstreamView} from "./upstream-view";
+import {bindStationSidebar,watchStationTitlebar} from "./station-window";
 import {stationView} from "./station-view";
 import {setStationStyles} from "./station-styles";
 import {trackColumns} from "./columns";
@@ -158,6 +159,7 @@ function syncInterface(){
  }
  stationEvents?.abort();
  stationEvents=undefined;
+ app.classList.remove("station-sidebar-hidden");
  setStationStyles(station);
  if(switching){
   navigationGeneration++;
@@ -183,6 +185,7 @@ function syncInterface(){
  }
  stationEvents=new AbortController();
  const {signal}=stationEvents;
+ if(platform==="darwin")watchStationTitlebar(app,signal);
  window.addEventListener("blur",()=>dismissAccountMenu(),{signal});
  document.addEventListener("pointerdown",event=>{
   if(!(event.target as Element).closest(".window-strip .account,.station-connection"))dismissAccountMenu();
@@ -914,6 +917,7 @@ function render(): void {
  document.querySelectorAll(".artwork-flight").forEach(node=>node.remove());
  const previous=rendered;
  const modalRoot=document.querySelector<HTMLElement>("#modal-root"),modalOpen=!!modalRoot?.querySelector(".modal-backdrop:not([inert])"),focused=document.activeElement as HTMLElement;
+ const genreScroll=app.querySelector(".station-genres")?.scrollLeft||0;
  const navigationScroll=document.querySelector(".sidebar nav")?.scrollTop||0;
  const station=stationActive();
  shownSongs=station?stationSongs():upstreamView(viewContext()).visibleSongs();const visibleIDs=new Set(shownSongs.map(song=>song.id));selected=new Set([...selected].filter(id=>visibleIDs.has(id)));
@@ -945,6 +949,7 @@ function render(): void {
  document.querySelector(".sidebar nav")?.scrollTo(0,navigationScroll);
  if(modalOpen&&focused?.isConnected)focused.focus({preventScroll:true});
  if(station){
+  if(genreScroll)app.querySelector(".station-genres")?.scrollTo(genreScroll,0);
   refreshLists=mountLists(app,node=>{
    node.querySelectorAll<HTMLElement>("i[data-lucide]").forEach(el=>el.dataset.listIcon=el.dataset.lucide);
    createIcons({icons,nameAttr:"data-list-icon"});
@@ -1614,6 +1619,7 @@ function bindUpstreamControls(){
 function bindStationControls(){
  bindGenreArt();
  bindAccountMenu(app);
+ bindStationSidebar(app,stationQueue(),()=>void action("queue"));
  app.querySelectorAll<HTMLButtonElement>("[data-unpin]").forEach(b=>b.onclick=()=>savePins(pins().filter((_,i)=>i!==Number(b.dataset.unpin))));
  app.querySelectorAll<HTMLButtonElement>("[data-playlist-target]").forEach(button=>button.onclick=()=>void run(async()=>{
   const playlist=state.playlists.find(p=>p.id===button.dataset.playlistTarget&&!p.smart);
@@ -1775,6 +1781,11 @@ async function start(): Promise<void> {
    document.querySelector<HTMLElement>(".station-output summary")?.focus();return;
   }
   if(e.key==="Escape"&&document.querySelector(".track-menu[open]")){e.preventDefault();closeTrackMenus(true);return;}
-  const editing=(e.target as HTMLElement).matches("input,textarea,select,[contenteditable]");const shortcut=!editing?Object.entries(shortcuts(state.settings)).find(([,chord])=>chord===shortcutChord(e))?.[0]:undefined;if(shortcut&&!((e.target as HTMLElement).closest("button,a,summary")&&!e.metaKey&&!e.ctrlKey&&!e.altKey)){e.preventDefault();void run(()=>action(shortcut));return;}if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();document.querySelector<HTMLInputElement>("#search")?.focus();}else if((e.altKey&&["ArrowLeft","ArrowRight"].includes(e.key))&&!editing){e.preventDefault();void run(()=>action(e.key==="ArrowLeft"?"back":"forward"));}else if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="a"&&!editing){e.preventDefault();void run(()=>action("select-all"));}else if(e.key==="Escape"){if(document.querySelector(".modal-backdrop")){closeModal();return;}if(nowPlaying){nowPlaying=false;render();}}else if(e.code==="Space"&&!editing&&!(e.target as HTMLElement).closest("button,a,summary")){e.preventDefault();void run(()=>toggle());}});
+  const editing=(e.target as HTMLElement).matches("input,textarea,select,[contenteditable]");const shortcut=!editing?Object.entries(shortcuts(state.settings)).find(([,chord])=>chord===shortcutChord(e))?.[0]:undefined;if(shortcut&&!((e.target as HTMLElement).closest("button,a,summary")&&!e.metaKey&&!e.ctrlKey&&!e.altKey)){e.preventDefault();void run(()=>action(shortcut));return;}
+  if(stationActive()&&shortcutChord(e)==="Primary+KeyB"&&(!editing||(e.target as HTMLElement).id==="search")){
+   const toggle=app.querySelector<HTMLButtonElement>("#toggle-sidebar");
+   if(toggle){e.preventDefault();if(!e.repeat)toggle.click();return;}
+  }
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();document.querySelector<HTMLInputElement>("#search")?.focus();}else if((e.altKey&&["ArrowLeft","ArrowRight"].includes(e.key))&&!editing){e.preventDefault();void run(()=>action(e.key==="ArrowLeft"?"back":"forward"));}else if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="a"&&!editing){e.preventDefault();void run(()=>action("select-all"));}else if(e.key==="Escape"){if(document.querySelector(".modal-backdrop")){closeModal();return;}if(nowPlaying){nowPlaying=false;render();}}else if(e.code==="Space"&&!editing&&!(e.target as HTMLElement).closest("button,a,summary")){e.preventDefault();void run(()=>toggle());}});
 }
 void start();

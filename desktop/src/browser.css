@@ -1,5 +1,10 @@
 .catalog-search, .layout-picker, .column, .source-select { --app-region:no-drag; }
-.sidebar .catalog-search { margin: 12px 0 9px; flex: none; }
+.sidebar .catalog-search { margin: calc((var(--station-header) - 28px) / 2) 0; flex: none; }
+.station-sidebar-hidden .toolbar .breadcrumbs { flex:0 1 auto; }
+.toolbar .catalog-search { display:flex; align-items:center; flex:0 1 clamp(170px,20vw,270px); min-width:150px; margin:0 auto 0 12px; }
+.toolbar .catalog-search > button { padding:0 0 0 6px; white-space:nowrap; }
+.toolbar .catalog-search .search-field { flex:1; }
+.toolbar .catalog-search:has(> button) { min-width:230px; }
 .catalog-search .search-field { width: 100%; height: 32px; padding: 0 8px; gap: 6px; align-items: center; }
 .catalog-search .search-field input { font-size: 12px; }
 .catalog-search .search-field label { display: flex; position:relative; align-items: center; height: 100%; }

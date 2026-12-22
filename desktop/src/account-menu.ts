@@ -1,3 +1,4 @@
+import appIcon from "./icon.svg";
 import { t } from "./i18n";
 import type { Profile } from "./mygo";
 
@@ -6,6 +7,10 @@ export function accountStrip(profile:Profile|undefined, icon:(name:string)=>stri
  const item=(action:string,glyph:string,text:string)=>
   `<button type="button" data-action="${action}">${icon(glyph)}${escape(t(text))}</button>`;
  return `<div class="window-strip">
+  <div class="station-brand">
+   <button type="button" class="brand" data-view="library"><img class="brand-mark" src="${appIcon}" alt="">Syno Music</button>
+   <button type="button" class="icon-button" id="toggle-sidebar" aria-controls="station-sidebar">${icon("panel-left")}</button>
+  </div>
   <div class="window-tools">${windowTools}</div>
   <div class="station-connection">${connection}</div><div class="account">
   <button type="button" id="user-btn" aria-controls="user-menu" aria-expanded="false">

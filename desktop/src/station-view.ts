@@ -316,9 +316,9 @@ export function stationView(context:StationContext) {
   const names=serverGenres??defaultGenres;
   if(!names.length)return "";
   return `<div class="section-title"><h2>${t("Recommended Genre")}</h2><button data-view="genres">${t("See all")}${icon("chevron-right")}</button></div>
-  <div class="station-genres">${names.map(name=>`<button data-view="family:${h(encodeURIComponent(name))}" title="${h(name)}">
+  <div class="genre-rail"><div class="station-genres">${names.map(name=>`<button data-view="family:${h(encodeURIComponent(name))}" title="${h(name)}">
     <span data-genre-cover="${h(name)}"></span>
-    <strong>${h(name)}</strong></button>`).join("")}</div>`;
+    <strong>${h(name)}</strong></button>`).join("")}</div></div>`;
  }
 
  function familyContent(name:string,artist?:string,album?:string){
@@ -411,7 +411,7 @@ export function stationView(context:StationContext) {
   const connection=connectionMenu(state.profiles,source,icon,h);
   const account=!miniMode&&!expanded?accountStrip(state.profiles.find(p=>p.id===source),icon,h,connection,windowTools):"";
   const body=content();
-  return `${account}<div class="mini-heading"><span>${t(queue[current]?"Now playing":"Ready to listen")}</span><div>${tool("pin-mini","pin","Always on top",miniPinned)}${tool("mini-player","expand","Full player")}</div></div><aside class="sidebar"><div class="traffic-space"></div><a class="brand" data-view="library"><img class="brand-mark" src="${appIcon}" alt="">Syno Music<span class="mac-label">${platform==="windows"?"WINDOWS":"MAC"}</span></a>${searchBox()}<p class="nav-label">${t("Library")}</p><nav>${sidebarNavigation()}</nav><button class="add-playlist" data-action="new-playlist">${icon("plus")} ${t("Create playlist")}</button><div class="sidebar-bottom"><span>${songs.length} ${t("Tracks")}</span></div></aside><div class="workspace"><header class="toolbar"><div class="navigation-controls"><button class="icon-button" data-action="back" ${backStack.length?"":"disabled"} title="${h(t("Back"))}" aria-label="${h(t("Back"))}">${icon("chevron-left")}</button><button class="icon-button" data-action="forward" ${forwardStack.length?"":"disabled"} title="${h(t("Forward"))}" aria-label="${h(t("Forward"))}">${icon("chevron-right")}</button></div><div class="breadcrumbs">${icon("panel-left")}<span>Syno Music</span><span class="slash">/</span><strong>${h(globalSearch()?t("Search results"):title())}</strong></div>${layoutPicker()}</header><div class="content-split"><main class="content">${body}</main>${panel?sidePanel():""}</div></div>${miniMode?player():stationPlayer()}<div id="modal-root"></div>`;
+  return `${account}<div class="mini-heading"><span>${t(queue[current]?"Now playing":"Ready to listen")}</span><div>${tool("pin-mini","pin","Always on top",miniPinned)}${tool("mini-player","expand","Full player")}</div></div><aside id="station-sidebar" class="sidebar">${searchBox()}<p class="nav-label">${t("Library")}</p><nav>${sidebarNavigation()}</nav><button class="add-playlist" data-action="new-playlist">${icon("plus")} ${t("Create playlist")}</button><div class="sidebar-bottom"><span>${songs.length} ${t("Tracks")}</span></div></aside><div class="workspace"><header class="toolbar"><div class="navigation-controls"><button class="icon-button" data-action="back" ${backStack.length?"":"disabled"} title="${h(t("Back"))}" aria-label="${h(t("Back"))}">${icon("chevron-left")}</button><button class="icon-button" data-action="forward" ${forwardStack.length?"":"disabled"} title="${h(t("Forward"))}" aria-label="${h(t("Forward"))}">${icon("chevron-right")}</button></div><div class="breadcrumbs"><strong>${h(globalSearch()?t("Search results"):title())}</strong></div>${layoutPicker()}</header><div class="content-split"><main class="content">${body}</main>${panel?sidePanel():""}</div></div>${miniMode?player():stationPlayer()}<div id="modal-root"></div>`;
  }
  function mount(app:HTMLElement){
   app.dataset.layout=layoutKey()?(artworkMode()?"artwork":"list"):"";

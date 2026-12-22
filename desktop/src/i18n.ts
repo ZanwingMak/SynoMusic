@@ -625,6 +625,8 @@ Object.assign(featureLabels, {
   "Up": ["上移","上移","上へ","위로","Nach oben","Monter"],
   "Down": ["下移","下移","下へ","아래로","Nach unten","Descendre"],
   "Recommended Genre": ["推荐流派","推薦曲風","おすすめジャンル","추천 장르","Empfohlene Genres","Genres recommandés"],
+  "Show sidebar": ["显示侧边栏","顯示側邊欄","サイドバーを表示","사이드바 보기","Seitenleiste einblenden","Afficher la barre latérale"],
+  "Hide sidebar": ["隐藏侧边栏","隱藏側邊欄","サイドバーを隠す","사이드바 가리기","Seitenleiste ausblenden","Masquer la barre latérale"],
   "My Pins": ["我的固定项目","我的釘選項目","マイピン","내 고정 항목","Meine Pins","Mes épingles"],
   "Pin selected items": ["固定所选项目","釘選所選項目","選択項目をピン留め","선택 항목 고정","Auswahl anheften","Épingler la sélection"],
   "Pin current folder": ["固定当前文件夹","釘選目前資料夾","現在のフォルダをピン留め","현재 폴더 고정","Ordner anheften","Épingler le dossier"],

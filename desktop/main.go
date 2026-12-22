@@ -96,12 +96,14 @@ func openWindow() {
 		mainWindow.Focus()
 		return
 	}
+	var lights *mygo.Point
 	titleBar := mygo.TitleBarDefault
 	if runtime.GOOS == "darwin" {
 		titleBar = mygo.TitleBarHidden
+		lights = &mygo.Point{X: 16, Y: 17}
 	}
 	mainWindow = mygo.NewWindow(mygo.WindowOptions{Title: "Syno Music", Width: 1420, Height: 920, MinWidth: 980, MinHeight: 680,
-		TitleBarStyle: titleBar, TitleBarHeight: 54, BackgroundColor: "light-dark(#f7f6f3, #1a1c1b)", URL: "/"})
+		TitleBarStyle: titleBar, TrafficLightPosition: lights, TitleBarHeight: 54, BackgroundColor: "light-dark(#f7f6f3, #1a1c1b)", URL: "/"})
 	if runtime.GOOS == "darwin" || desktopTray != nil {
 		mainWindow.OnClose(func(event *mygo.CloseEvent) {
 			if !quitting && (desktopTray != nil && desktopTray.closeToTray || desktopTray == nil && runtime.GOOS == "darwin") {
