@@ -1,4 +1,5 @@
 import { t } from "./i18n";
+import { trackSpeaker } from "./station-icons";
 
 export const fields = {
   title:"Title", album:"Album", artist:"Artist", albumArtist:"Album artist",
@@ -41,10 +42,13 @@ export function columnSet<K extends string>(kind:string,labels:Record<K,string>,
      return weight?`minmax(${min}px,${weight}fr)`:`${min}px`;
    });
    if(kind!=="track")return `42px ${widths.join(" ")} var(--catalog-actions,36px)`;
-  return `50px ${widths.join(" ")} minmax(calc(var(--song-actions-width,70px) + ${layout.visible.includes("title" as K)?0:32}px),auto)`;
+   return `36px var(--index-width,32px) 34px ${widths.join(" ")} var(--song-actions-width,70px)`;
  }
  function header(sort:string,descending:boolean) {
-   return `<div class="song-row table-header"><span>${kind==="track"?"#":""}</span>${columns().map(k=>
+   const leading=kind==="track"
+     ? `<span class="station-track-check"></span><span class="station-index">#</span><span class="station-control-slot">${trackSpeaker}</span>`
+     : "<span></span>";
+   return `<div class="song-row table-header">${leading}${columns().map(k=>
      `<div class="column" data-field="${k}"><button type="button" title="${t(labels[k])}" data-sort="${k}">${t(labels[k])}${sort===k?(descending?" ▾":" ▴"):""}</button><span class="resize-column" role="separator" aria-orientation="vertical" aria-label="${t(labels[k])}" tabindex="0"></span></div>`
    ).join("")}<details class="track-menu column-menu"><summary title="${t("Columns")}" aria-label="${t("Columns")}">⋮</summary><div>
    ${layout.order.map((key,i)=>`<div class="column-option"><label><input type="checkbox" data-column="${key}" ${layout.visible.includes(key)?"checked":""} ${layout.visible.length===1&&layout.visible[0]===key?"disabled":""}>${t(labels[key])}</label><button data-move="-1" aria-label="${t("Move up")} · ${t(labels[key])}" ${i===0?"disabled":""}>↑</button><button data-move="1" aria-label="${t("Move down")} · ${t(labels[key])}" ${i===keys.length-1?"disabled":""}>↓</button></div>`).join("")}

@@ -17,6 +17,8 @@ export function playerIcon(name:string) {
  return `<svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor">${player[name]}</svg>`;
 }
 
+export const trackSpeaker = '<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M2 7h3l5-4v14l-5-4H2z"/><path d="M12.5 7q3 3 0 6M15 4.5q5.5 5.5 0 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+
 const menu:Record<string,string> = {
  pencil:"M2 22l2-7L16 3a4 4 0 0 1 5 5L9 20zm3-6-1 4 4-1zm8-8 4 4 1-1-4-4zm2-2 4 4 1-1-4-4z",
  added:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M11 7v4H7v2h4v4h2v-4h4v-2h-4V7z",

@@ -797,7 +797,7 @@ function bindStationRows(root:ParentNode){
  if(!stationActive()||stationQueue())return;
  const table=app.querySelector<HTMLElement>('.song-table[data-columns="track"]');
  if(!table)return;
- const head=table.querySelector(".table-header > span");
+ const head=table.querySelector(".table-header > .station-track-check");
  if(root===document&&head&&!libraryDashboard()){
   const all=document.createElement("input");
   all.type="checkbox";
@@ -813,7 +813,7 @@ function bindStationRows(root:ParentNode){
    const target=e.target as HTMLElement;
    const context=e.type==="contextmenu";
    if(!context&&table.classList.contains("track-tiles"))return;
-   if(target.closest(".track-number,.song-actions")||(!context&&(!e.detail||target.closest("img,.album-text"))))return;
+   if(target.closest(".track-number,.station-track-check,.station-control-slot,.song-actions")||(!context&&(!e.detail||target.closest("img,.album-text"))))return;
    e.preventDefault();e.stopPropagation();
    if(context&&selected.has(id)){openRowMenu(e);return;}
    if(!context&&secondClick(e,view+":"+id)){
@@ -951,6 +951,7 @@ function render(): void {
  document.querySelectorAll(".artwork-flight").forEach(node=>node.remove());
  const previous=rendered;
  const modalRoot=document.querySelector<HTMLElement>("#modal-root"),modalOpen=!!modalRoot?.querySelector(".modal-backdrop:not([inert])"),focused=document.activeElement as HTMLElement;
+ const trackScroll=app.querySelector('.track-list[data-columns="track"]')?.scrollLeft||0;
  const genreScroll=app.querySelector(".station-genres")?.scrollLeft||0;
  const navigationScroll=document.querySelector(".sidebar nav")?.scrollTop||0;
  const station=stationActive();
@@ -991,7 +992,10 @@ function render(): void {
    bindRowControls(node);bindStationTrackMenus(node);bindCovers(node);
    if(node.closest(".catalog-list,.album-grid"))bindCollectionSelection(node);
   });
-  if(previous.content===rendered.content&&!stationQueue())restoreScroll(scroll);
+  if(previous.content===rendered.content&&!stationQueue()){
+   restoreScroll(scroll);
+   if(trackScroll)app.querySelector('.track-list[data-columns="track"]')?.scrollTo(trackScroll,0);
+  }
   const queueList=app.querySelector<HTMLElement>(".queue-list");
   if(queueList&&stationQueue()){
    queueList.scrollTop=oldQueue&&previous.song===rendered.song?queueTop:Math.max(0,current*56-queueList.clientHeight/2);

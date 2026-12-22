@@ -10,10 +10,10 @@ import {isFolder,trail,folderView} from "./folders";
 import appIcon from "./icon.svg";
 import {connectionMenu,accountStrip} from "./account-menu";
 import {musicActions,musicActionMenu} from "./music-actions";
-import {stationGlyph,playerIcon} from "./station-icons";
+import {stationGlyph,playerIcon,trackSpeaker} from "./station-icons";
 import type { StationContext } from "./main";
 
-const playingMeter = '<span class="station-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+const playingMeter = `<span class="station-status" aria-hidden="true"><span class="station-meter"><i></i><i></i><i></i><i></i></span>${trackSpeaker}</span>`;
 
 // Render from a snapshot. Window events, audio and native subscriptions belong to the runtime.
 export function stationView(context:StationContext) {
@@ -158,12 +158,29 @@ export function stationView(context:StationContext) {
 
  function albumCard(song: Song): string {return albumTile(song,"album:");}
 
+ function trackControls(song:Song,index:number,tiles:boolean):string {
+  const active=queue[current]?.id===song.id;
+  const number=view.startsWith("album:")&&song.trackNumber||index+1;
+  const check=`<input type="checkbox" data-select="${h(song.id)}" ${selected.has(song.id)?"checked":""} aria-label="${h(song.title)}">`;
+  if(tiles)return `<label class="track-number">${active?playingMeter:`<span>${number}</span>`}${check}</label>`;
+  const start=active?'data-action="toggle"':`data-play="${h(song.id)}"`;
+  return `<label class="station-track-check">${check}</label>
+   <span class="station-index">${number}</span>
+   <div class="station-control-slot${loadingTrack===song.id?" loading":""}">
+    ${active?playingMeter:""}
+    <button class="station-track-play" ${start} aria-label="${h(t("Play")+" · "+song.title)}">${playerIcon("play")}</button>
+    ${active?`<button class="station-track-stop" data-action="stop" aria-label="${h(t("Stop")+" · "+song.title)}">${playerIcon("stop")}</button>`:""}
+   </div>`;
+ }
+
  function songTable(list: Song[]): string {
   const editable=!globalSearch()&&!ratings.size&&view.startsWith("playlist:")&&!state.playlists.find(item=>item.id===view.slice(9))?.smart;
   const tiles=artworkMode()&&!libraryDashboard();
   const visible:Field[]=tiles?["title"]:trackColumns.columns();
   const headerRow=tiles?"":customTrackOrder()?trackColumns.header(customSort.key,customSort.descending):trackColumns.header(state.settings["station.librarySort"],state.settings["station.sortDescending"]==="true");
-  return `<div class="song-table ${tiles?"track-tiles":"track-list"} ${editable?"editable-playlist":""}" data-columns="track" style="--columns:${trackColumns.grid()}">${headerRow}${continuous(list,(song,i)=>`<div class="song-row ${queue[current]?.id===song.id?"playing":""}" data-song-id="${h(song.id)}" ${editable?'data-reorderable="true"':""}><label class="track-number">${queue[current]?.id===song.id?playingMeter:`<span>${song.trackNumber&&view.startsWith("album:")?song.trackNumber:i+1}</span>`}<input type="checkbox" data-select="${h(song.id)}" ${selected.has(song.id)?"checked":""} aria-label="${h(song.title)}"></label>${visible.map(k=>trackCell(song,k)).join("")}<div class="song-actions">${!visible.includes("title")?`<button class="icon-button" data-play="${h(song.id)}" aria-label="${h(t("Play")+" · "+song.title)}" title="${h(song.title)}">${icon("play")}</button>`:""}${editable?`<button class="icon-button reorder-handle" data-reorder aria-label="${h(t("Reorder"))}">${icon("grip-vertical")}</button>`:""}<button class="icon-button ${state.favorites.includes(song.id)?"hearted":""}" data-favorite="${h(song.id)}" aria-pressed="${state.favorites.includes(song.id)}" aria-label="${h(t(state.favorites.includes(song.id)?"Unlike song":"Like song"))}">${icon("heart")}</button><details class="track-menu"><summary aria-label="${h(t("More actions"))}">${icon("ellipsis")}</summary><div><button data-queue="${h(song.id)}">${icon("list-start")}${t("Play next")}</button><button data-queue-last="${h(song.id)}">${icon("list-end")}${t("Add to queue")}</button><button data-add="${h(song.id)}">${icon("list-plus")}${t("Add to playlist")}</button><button data-view="artist:${h(song.artist)}" data-song-source="${h(song.profileID)}" ${!song.artist||["radio","podcast"].includes(song.profileID)?"disabled":""}>${icon("mic-2")}${t("Go to artist")}</button><button data-info="${h(song.id)}">${icon("info")}${t("Song information")}</button>${song.profileID==="local"?`<button data-reveal="${h(song.id)}">${icon("folder-open")}${t("Show in file manager")}</button><button data-remove-local="${h(song.id)}">${icon("list-minus")}${t("Remove from library")}</button>`:""}${view==="downloads"?`<button data-remove-download="${h(song.id)}">${icon("trash-2")}${t("Remove download")}</button>`:!["local","radio"].includes(song.profileID)?`<button data-download="${h(song.id)}" ${cachedSongs.some(item=>item.id===song.id)||activeDownload===song.id||downloadJobs.includes(song.id)?"disabled":""}>${icon("download")}${t(cachedSongs.some(item=>item.id===song.id)?"Downloaded":activeDownload===song.id||downloadJobs.includes(song.id)?"Downloading…":"Download")}</button>`:""}${editable?`<button data-playlist-remove="${h(song.id)}">${icon("list-minus")}${t("Remove from playlist")}</button>`:""}</div></details></div></div>`)}</div>`;
+  const largest=view.startsWith("album:")?list.reduce((max,song)=>Math.max(max,song.trackNumber||0),list.length):list.length;
+  const indexWidth=Math.max(32,10+String(largest).length*8);
+  return `<div class="song-table ${tiles?"track-tiles":"track-list"} ${editable?"editable-playlist":""}" data-columns="track" style="--columns:${trackColumns.grid()};--index-width:${indexWidth}px">${headerRow}${continuous(list,(song,i)=>`<div class="song-row ${queue[current]?.id===song.id?"playing":""}" data-song-id="${h(song.id)}" ${editable?'data-reorderable="true"':""}>${trackControls(song,i,tiles)}${visible.map(k=>trackCell(song,k)).join("")}<div class="song-actions">${editable?`<button class="icon-button reorder-handle" data-reorder aria-label="${h(t("Reorder"))}">${icon("grip-vertical")}</button>`:""}<button class="icon-button ${state.favorites.includes(song.id)?"hearted":""}" data-favorite="${h(song.id)}" aria-pressed="${state.favorites.includes(song.id)}" aria-label="${h(t(state.favorites.includes(song.id)?"Unlike song":"Like song"))}">${icon("heart")}</button><details class="track-menu"><summary aria-label="${h(t("More actions"))}">${icon("ellipsis")}</summary><div><button data-queue="${h(song.id)}">${icon("list-start")}${t("Play next")}</button><button data-queue-last="${h(song.id)}">${icon("list-end")}${t("Add to queue")}</button><button data-add="${h(song.id)}">${icon("list-plus")}${t("Add to playlist")}</button><button data-view="artist:${h(song.artist)}" data-song-source="${h(song.profileID)}" ${!song.artist||["radio","podcast"].includes(song.profileID)?"disabled":""}>${icon("mic-2")}${t("Go to artist")}</button><button data-info="${h(song.id)}">${icon("info")}${t("Song information")}</button>${song.profileID==="local"?`<button data-reveal="${h(song.id)}">${icon("folder-open")}${t("Show in file manager")}</button><button data-remove-local="${h(song.id)}">${icon("list-minus")}${t("Remove from library")}</button>`:""}${view==="downloads"?`<button data-remove-download="${h(song.id)}">${icon("trash-2")}${t("Remove download")}</button>`:!["local","radio"].includes(song.profileID)?`<button data-download="${h(song.id)}" ${cachedSongs.some(item=>item.id===song.id)||activeDownload===song.id||downloadJobs.includes(song.id)?"disabled":""}>${icon("download")}${t(cachedSongs.some(item=>item.id===song.id)?"Downloaded":activeDownload===song.id||downloadJobs.includes(song.id)?"Downloading…":"Download")}</button>`:""}${editable?`<button data-playlist-remove="${h(song.id)}">${icon("list-minus")}${t("Remove from playlist")}</button>`:""}</div></details></div></div>`)}</div>`;
  }
 
  function sidePanel(): string {

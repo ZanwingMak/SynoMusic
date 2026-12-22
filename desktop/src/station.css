@@ -710,40 +710,99 @@
 #app.station-queue .queue-item :is(strong,small) { font:var(--station-font); }
 #app.station-queue .queue-actions { opacity:0; margin:0; }
 #app.station-queue .queue-row:is(:hover,:focus-within) .queue-actions { opacity:1; }
-[data-skin=station] .track-list[data-columns=track] .table-header > span:first-child { display:grid; place-items:center; }
-/* Clicking a wide title must not inherit the global button press scale. */
+/* Keep the selection, ordinal and transport independent for every row. */
+[data-skin=station] .track-list[data-columns=track] .song-row:not(.table-header) { height:34px; }
 [data-skin=station] :is(.track-list .song-row, .queue-row) button:active:not(:disabled) { transform:none; }
-[data-skin=station] .track-list[data-columns=track] .track-number {
+.station-track-check,.station-index,.station-control-slot {
   display:grid;
   place-items:center;
-  height:26px;
-  font-size:12px;
-  font-variant-numeric:tabular-nums;
+  align-self:stretch;
+  color:var(--muted);
 }
-[data-skin=station] .track-list :is([data-select-all],[data-select]) {
+.table-header > :is(.station-track-check,.station-index,.station-control-slot) { border-right:1px solid var(--line); }
+.station-index { font-size:12.5px; font-variant-numeric:tabular-nums; }
+label.station-track-check,.station-track-check input { cursor:pointer; }
+.station-track-check input {
+  appearance:none;
+  display:grid;
+  place-items:center;
+  box-sizing:border-box;
   width:16px;
   height:16px;
-  margin:auto;
-  accent-color:var(--accent);
-  cursor:pointer;
+  margin:0;
+  border:1.35px solid color-mix(in srgb,var(--muted) 32%,var(--line));
+  border-radius:5px;
+  background:transparent;
 }
-/* The current track keeps separate, fixed slots for its check and meter. */
-[data-skin=station] .song-row.playing .track-number { display:grid; place-items:center end; padding-right:6px; }
-[data-skin=station] .playing .track-number input { left:6px; right:auto; }
-[data-skin=station] .track-tiles .playing .track-number { width:48px; opacity:1; }
-#app :is(.track-number,.queue-item) .station-meter {
-  display:inline-flex;
-  flex:0 0 15px;
+.station-track-check input:is(:checked,:indeterminate) { background:#008078; border-color:transparent; }
+.station-track-check input:checked::after {
+  content:"";
+  width:6px;
+  height:10px;
+  box-sizing:border-box;
+  border:solid white;
+  border-width:0 2px 2px 0;
+  transform:translateY(-1px) rotate(40deg);
+}
+.station-track-check input:indeterminate::after { content:""; width:8px; height:2px; background:white; border-radius:1px; }
+@media (forced-colors:active) {
+  .station-track-check input { appearance:auto; }
+  .station-track-check input::after { display:none; }
+}
+
+.station-control-slot > * { grid-area:1/1; }
+.station-control-slot button {
+  transition:none;
+  display:grid;
+  place-items:center;
+  width:100%;
+  height:100%;
+  padding:0;
+  color:inherit;
+  border-radius:5px;
+  opacity:0;
+}
+.station-control-slot button svg { width:17px; height:17px; }
+.station-control-slot button:hover { color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,transparent); }
+.playing .station-control-slot { color:var(--station-meter-color); }
+.station-control-slot .station-track-stop,
+#app[data-playing=true] .playing .station-track-play,
+.station-control-slot.loading .station-track-play { display:none; }
+#app[data-playing=true] .station-control-slot .station-track-stop,
+.station-control-slot.loading .station-track-stop { display:grid; }
+.song-row:hover .station-control-slot button,.station-control-slot button:focus-visible { opacity:1; }
+.song-row:hover .station-control-slot .station-status,
+.station-control-slot:has(:focus-visible) .station-status { visibility:hidden; }
+@media (hover:none) {
+  .song-row:not(.playing) .station-control-slot button { opacity:1; }
+}
+
+[data-skin=station] .track-tiles .playing .track-number { display:grid; place-items:center end; padding-right:6px; width:48px; opacity:1; }
+[data-skin=station] .track-tiles .playing .track-number input { left:6px; right:auto; }
+[data-skin=station] { --station-meter-color:#00965b; }
+[data-skin=station][data-tone=dark] { --station-meter-color:#42d98e; }
+#app .station-status {
+  display:grid;
+  place-items:center;
+  flex:0 0 17px;
+  width:17px;
+  height:17px;
+  color:var(--station-meter-color);
+  opacity:1;
+  pointer-events:none;
+}
+.table-header .station-control-slot svg,#app .station-status svg { width:17px; height:17px; }
+#app .station-status .station-meter { display:none; }
+#app[data-playing=true] .station-status svg { display:none; }
+#app[data-playing=true] .station-status .station-meter {
+  display:flex;
   flex-direction:row;
   align-items:flex-end;
   gap:1px;
   width:15px;
   height:15px;
-  color:#00965b;
   opacity:1;
-  pointer-events:none;
 }
-[data-tone=dark] #app :is(.track-number,.queue-item) .station-meter { color:#42d98e; }
 .station-meter i {
   width:3px;
   height:100%;
