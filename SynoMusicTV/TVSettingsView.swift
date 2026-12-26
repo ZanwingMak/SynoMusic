@@ -34,7 +34,7 @@ struct TVSettingsView: View {
         .sheet(isPresented: $addServer) { TVServerEditor().tvControls() }
         .sheet(isPresented: $showDeveloperApps) { DeveloperAppsView().tvControls() }
         .sheet(item: $editing) { TVServerEditor(profile: $0).tvControls() }
-        .sheet(item: $legalLink) { link in VStack(spacing: 32) { Text(link.title.t).font(.title); TVQRCode(text: link.address).frame(width: 300, height: 300); Text(link.address).font(.system(size: 24)); Text("用手机扫描二维码打开".t).foregroundStyle(.secondary); Button("完成".t) { legalLink = nil } }.padding(60).tvControls() }
+        .sheet(item: $legalLink) { link in VStack(spacing: 32) { Text(link.title.t).font(.title); TVQRCode(text: link.address).frame(width: 300, height: 300); Text(link.address).tvText(.body); Text("用手机扫描二维码打开".t).foregroundStyle(TVStyle.secondaryText); Button("完成".t) { legalLink = nil } }.padding(60).tvControls() }
         .confirmationDialog("移除服务器".t, isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
             Button("移除".t, role: .destructive) { if let profile = deleting { if library.client?.profile.id == profile.id { Task { await library.disconnect() } }; servers.remove(profile) }; deleting = nil }
             Button("取消".t, role: .cancel) { deleting = nil }
@@ -43,7 +43,7 @@ struct TVSettingsView: View {
 
     private var sourceSettings: some View {
         VStack(alignment: .leading, spacing: 24) {
-                Text("服务器".t).font(.title2.bold())
+                Text("服务器".t).tvText(.section)
                 ForEach(servers.profiles) { profile in
                     HStack(spacing: 24) {
                     Button {
@@ -51,7 +51,7 @@ struct TVSettingsView: View {
                         else { Task { await library.connect(profile, password: "", servers: servers, playlists: playlists) } }
                     } label: {
                         HStack {
-                            VStack(alignment: .leading, spacing: 8) { Text(profile.name).font(.system(size: 27, weight: .semibold)); Text(profile.displayURL).font(.system(size: 20)).foregroundStyle(.secondary) }
+                            VStack(alignment: .leading, spacing: 8) { Text(profile.name).tvText(.title); Text(profile.displayURL).tvText(.caption).foregroundStyle(TVStyle.secondaryText) }
                             Spacer()
                             if library.client?.profile.id == profile.id { Image(systemName: "checkmark.circle.fill").foregroundStyle(TVStyle.accent) }
                         }.padding(12).foregroundStyle(.white)
@@ -67,7 +67,7 @@ struct TVSettingsView: View {
                     Button("体验演示资料库".t) { library.useDemo(playlists: playlists) }
                 }
                 if library.isConnecting { ProgressView("正在连接...".t) }
-                if let error = library.error { Text(error).foregroundStyle(.orange).font(.system(size: 23)) }
+                if let error = library.error { Text(error).foregroundStyle(.orange).tvText(.body) }
                 if library.libraries.count > 1, let profile = library.client?.profile {
                     Picker("音乐库".t, selection: Binding(get: { profile.musicLibraryID ?? library.libraries.first?.id ?? "" }, set: { id in
                         var next = profile; next.musicLibraryID = id; next.musicLibraryName = library.libraries.first { $0.id == id }?.name
@@ -78,16 +78,33 @@ struct TVSettingsView: View {
     }
 
     private var playbackSettings: some View {
-        VStack(alignment: .leading, spacing: 26) {
-                Text("播放".t).font(.title2.bold())
+        VStack(alignment: .leading, spacing: 36) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("音质".t).tvText(.title)
                 Picker("音质".t, selection: $playback.quality) { ForEach(AudioQuality.allCases) { Text($0.titleKey.t).tag($0) } }
                     .onChange(of: playback.quality) { _, quality in UserDefaults.standard.set(quality.rawValue, forKey: "tv.quality") }
-                Text("音质设置对下一首歌曲生效。".t).font(.system(size: 20)).foregroundStyle(.secondary)
-                Picker("播放速度".t, selection: Binding(get: { playback.speed }, set: { playback.setSpeed($0) })) { ForEach([Float(0.5), 0.75, 1, 1.25, 1.5, 2], id: \.self) { Text("\($0.formatted())×").tag($0) } }
-                Picker("睡眠定时".t, selection: Binding(get: { playback.sleepMinutes }, set: { playback.sleep(after: $0) })) { Text("关闭".t).tag(0); ForEach([15, 30, 60, 90], id: \.self) { Text("\($0) " + "分钟".t).tag($0) } }
+                Text("音质设置对下一首歌曲生效。".t).tvText(.secondary).foregroundStyle(TVStyle.secondaryText)
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                Text("播放速度".t).tvText(.title)
+                Picker("播放速度".t, selection: Binding(get: { playback.speed }, set: { playback.setSpeed($0) })) {
+                    ForEach([Float(0.5), 0.75, 1, 1.25, 1.5, 2], id: \.self) { Text("\($0.formatted())×").monospacedDigit().tag($0) }
+                }
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                Text("睡眠定时".t).tvText(.title)
+                Picker("睡眠定时".t, selection: Binding(get: { playback.sleepMinutes }, set: { playback.sleep(after: $0) })) {
+                    Text("关闭定时".t).tag(0)
+                    ForEach([15, 30, 60, 90], id: \.self) { Text(TVTextRole.quantity($0, unit: "分钟".t)).monospacedDigit().tag($0) }
+                }
+            }
+            VStack(alignment: .leading, spacing: 10) {
                 Toggle("在线歌词".t, isOn: $playback.onlineLyrics).onChange(of: playback.onlineLyrics) { _, value in UserDefaults.standard.set(value, forKey: "tv.onlineLyrics") }
-                Text("缺少歌词时查询 LRCLIB，仅发送歌曲资料，不发送服务器凭据。".t).font(.system(size: 20)).foregroundStyle(.secondary)
-        }.focusSection()
+                Text("缺少歌词时查询 LRCLIB，仅发送歌曲资料，不发送服务器凭据。".t)
+                    .tvText(.secondary).foregroundStyle(TVStyle.secondaryText).frame(maxWidth: 1000, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }.tvText(.body).focusSection()
     }
 
     private var appSettings: some View {
@@ -98,11 +115,13 @@ struct TVSettingsView: View {
                     Button("隐私政策".t) { legalLink = TVPublicLink(title: "隐私政策", address: "https://zanwingmak.github.io/SynoMusic/privacy.html") }
                     Button("服务条款".t) { legalLink = TVPublicLink(title: "服务条款", address: "https://zanwingmak.github.io/SynoMusic/terms.html") }
                 }
-                Text("所有功能免费开放。赞助完全自愿，不解锁额外功能，也不会自动续费。".t).font(.system(size: 22)).foregroundStyle(.secondary)
+                Text("所有功能免费开放。赞助完全自愿，不解锁额外功能，也不会自动续费。".t)
+                    .tvText(.secondary).foregroundStyle(TVStyle.secondaryText).frame(maxWidth: 1000, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 Button { showDeveloperApps = true } label: {
                     Label("更多作品".t, systemImage: "square.stack.3d.up")
                 }
-                Text("SynoMusic · " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.7.1")).font(.system(size: 18)).foregroundStyle(.tertiary)
+                Text("SynoMusic · " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.7.1")).tvText(.caption).foregroundStyle(.tertiary)
         }.focusSection()
     }
 }
@@ -159,7 +178,7 @@ struct TVServerEditor: View {
                 TVServerField(title: "音乐库 ID / 共享路径（可选）".t, text: $libraryID).frame(height: 72)
                 Toggle("信任自签名证书".t, isOn: $trustCertificate)
                 if library.isConnecting { ProgressView("正在连接...".t) }
-                if let message = error ?? library.error { Text(message).font(.system(size: 23)).foregroundStyle(.orange) }
+                if let message = error ?? library.error { Text(message).tvText(.body).foregroundStyle(.orange) }
                 HStack(spacing: 28) {
                     Button("连接".t) { Task { await connect() } }.disabled(library.isConnecting || address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && quickConnect.isEmpty)
                     Button("取消".t) { library.cancelConnection(); dismiss() }
@@ -214,7 +233,7 @@ private struct TVPlexLinkView: View {
                 } else if let pin {
                     HStack(spacing: 60) {
                         TVQRCode(text: pin.authURL.absoluteString).frame(width: 280, height: 280)
-                        VStack(alignment: .leading, spacing: 24) { Text(pin.code).font(.system(size: 70, weight: .bold, design: .monospaced)); Text("用手机扫描二维码完成 Plex 授权。".t).font(.title3); Text("plex.tv/link").foregroundStyle(.secondary) }
+                        VStack(alignment: .leading, spacing: 24) { Text(pin.code).font(.system(size: 70, weight: .bold, design: .monospaced)); Text("用手机扫描二维码完成 Plex 授权。".t).font(.title3); Text("plex.tv/link").foregroundStyle(TVStyle.secondaryText) }
                     }
                     ProgressView("等待授权…".t)
                 } else { ProgressView() }

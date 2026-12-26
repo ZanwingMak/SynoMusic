@@ -161,7 +161,7 @@ struct TVDestination: View {
             Button { name = ""; editingName = true } label: { Label("新建歌单".t, systemImage: "plus") }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 320, maximum: 450), spacing: 28)], spacing: 28) {
                 ForEach(playlists.visiblePlaylists) { playlist in
-                    TVNavigationCard(title: playlist.isBuiltin ? "我喜欢的".t : playlist.name, subtitle: "\(playlist.songCount) " + "首歌".t, symbol: playlist.isBuiltin ? "heart" : "music.note.list", route: .playlist(playlist.id))
+                    TVNavigationCard(title: playlist.isBuiltin ? "我喜欢的".t : playlist.name, subtitle: TVTextRole.quantity(playlist.songCount, unit: "首歌".t), symbol: playlist.isBuiltin ? "heart" : "music.note.list", route: .playlist(playlist.id))
                 }
             }
         }
@@ -180,14 +180,14 @@ struct TVDestination: View {
         let names = Set(library.songs.compactMap { folder ? Self.folder($0) : $0.genre }.filter { !$0.isEmpty }).sorted()
         return LazyVGrid(columns: [GridItem(.adaptive(minimum: 330, maximum: 500), spacing: 28)], spacing: 28) {
             ForEach(names, id: \.self) { name in TVNavigationCard(title: name, symbol: folder ? "folder" : "guitars", route: folder ? .folder(name) : .genre(name)) }
-            if names.isEmpty { Text("当前音乐源未提供这些资料。".t).foregroundStyle(.secondary) }
+            if names.isEmpty { Text("当前音乐源未提供这些资料。".t).foregroundStyle(TVStyle.secondaryText) }
         }
     }
 
     private var remoteGrid: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 340, maximum: 500), spacing: 28)], spacing: 28) {
-            ForEach(remotes) { playlist in TVNavigationCard(title: playlist.displayName, subtitle: "\(playlist.songCount ?? 0) " + "首歌".t, symbol: "music.note.list", route: .remotePlaylist(playlist)) }
-            if remotes.isEmpty { Text("暂无播放列表".t).foregroundStyle(.secondary) }
+            ForEach(remotes) { playlist in TVNavigationCard(title: playlist.displayName, subtitle: TVTextRole.quantity(playlist.songCount ?? 0, unit: "首歌".t), symbol: "music.note.list", route: .remotePlaylist(playlist)) }
+            if remotes.isEmpty { Text("暂无播放列表".t).foregroundStyle(TVStyle.secondaryText) }
         }
     }
 
@@ -300,7 +300,7 @@ struct TVSongInfoView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
             TVHeading(title: "歌曲信息".t, subtitle: song.title)
-            ForEach(fields, id: \.0) { field in HStack { Text(field.0.t).foregroundStyle(.secondary).frame(width: 220, alignment: .leading); Text(field.1).lineLimit(3) } }
+            ForEach(fields, id: \.0) { field in HStack { Text(field.0.t).foregroundStyle(TVStyle.secondaryText).frame(width: 220, alignment: .leading); Text(field.1).lineLimit(3) } }
             Button("完成".t) { dismiss() }
         }.padding(70)
     }

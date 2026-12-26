@@ -22,13 +22,13 @@ struct TVOnlineView: View {
                 else if let error { TVEmptyState(title: "加载失败".t, message: error, retry: { Task { await load() } }) }
                 else if podcasts {
                     if !subscriptions.shows.isEmpty && keyword.isEmpty {
-                        Text("我的订阅".t).font(.title2.bold())
+                        Text("我的订阅".t).tvText(.section)
                         showGrid(subscriptions.shows)
                     }
-                    Text("播客".t).font(.title2.bold())
+                    Text("播客".t).tvText(.section)
                     showGrid(shows)
                 } else { TVSongList(songs: stations.map { $0.asSong() }) }
-                if !busy && error == nil && (podcasts ? shows.isEmpty : stations.isEmpty) { Text("没有找到结果".t).foregroundStyle(.secondary) }
+                if !busy && error == nil && (podcasts ? shows.isEmpty : stations.isEmpty) { Text("没有找到结果".t).foregroundStyle(TVStyle.secondaryText) }
             }.padding(.horizontal, 64).padding(.bottom, 40)
         }.task { await load() }
     }
@@ -40,9 +40,9 @@ struct TVOnlineView: View {
                 NavigationLink(value: TVRoute.episodes(show)) {
                     VStack(alignment: .leading, spacing: 16) {
                         AsyncImage(url: show.artworkURL) { $0.resizable().scaledToFit() } placeholder: { Image(systemName: "mic").resizable().scaledToFit().padding(60).background(TVStyle.surface) }.aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 16))
-                        Text(show.title).font(.system(size: 24, weight: .semibold)).lineLimit(2)
-                        Text(show.author).font(.system(size: 19)).foregroundStyle(.secondary).lineLimit(1)
-                        if subscriptions.contains(show) { Label("已订阅".t, systemImage: "checkmark").font(.system(size: 18)).foregroundStyle(TVStyle.accent) }
+                        Text(show.title).tvText(.title).lineLimit(2)
+                        Text(show.author).tvText(.secondary).foregroundStyle(TVStyle.secondaryText).lineLimit(1)
+                        if subscriptions.contains(show) { Label("已订阅".t, systemImage: "checkmark").tvText(.caption).foregroundStyle(TVStyle.accent) }
                     }.foregroundStyle(.white)
                 }.buttonStyle(TVCardStyle()).contextMenu { Button((subscriptions.contains(show) ? "取消订阅" : "订阅").t) { subscriptions.toggle(show) } }
             }

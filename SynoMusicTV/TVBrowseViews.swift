@@ -21,12 +21,13 @@ struct TVHomeView: View {
                 if library.client != nil || library.isDemo {
                     hero
                     HStack(spacing: 24) {
-                        TVNavigationCard(title: "我喜欢的".t, subtitle: "\(playlists.favoritesPlaylist.songCount) " + "首歌".t, symbol: "heart", route: .favorites)
+                        TVNavigationCard(title: "我喜欢的".t, subtitle: TVTextRole.quantity(playlists.favoritesPlaylist.songCount, unit: "首歌".t), symbol: "heart", route: .favorites)
                         TVNavigationCard(title: "我的歌单".t, subtitle: "我的音乐".t, symbol: "music.note.list", route: .playlists)
                         TVNavigationCard(title: "随机探索".t, subtitle: "智能歌单".t, symbol: "shuffle", route: .mix("random"))
                     }.focusSection()
                     if !playback.history.isEmpty {
-                        Text("最近播放".t).font(.system(size: 30, weight: .bold))
+                        VStack(alignment: .leading, spacing: 8) {
+                        Text("最近播放".t).tvText(.section)
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 24) {
                                 ForEach(Array(playback.history.prefix(10))) { song in
@@ -34,20 +35,23 @@ struct TVHomeView: View {
                                         HStack(spacing: 18) {
                                             TVArtwork(url: library.client?.songCoverURL(song: song), title: song.album ?? song.title).frame(width: 76, height: 76)
                                             VStack(alignment: .leading, spacing: 8) {
-                                                Text(song.title).font(.system(size: 23, weight: .semibold)).lineLimit(1)
-                                                Text(song.artist ?? "").font(.system(size: 19)).foregroundStyle(.secondary).lineLimit(1)
+                                                Text(song.title).tvText(.title).lineLimit(1)
+                                                Text(song.artist ?? "").tvText(.secondary).foregroundStyle(TVStyle.secondaryText).lineLimit(1)
                                             }.frame(width: 240, alignment: .leading)
                                         }.foregroundStyle(.white)
                                     }.buttonStyle(TVCardStyle())
                                 }
-                            }.padding(16)
+                            }.padding(.vertical, 16)
                         }.scrollClipDisabled().focusSection()
+                        }.padding(.top, 12)
                     }
                     if !library.recentAlbums.isEmpty {
-                        Text("最近添加".t).font(.system(size: 30, weight: .bold))
+                        VStack(alignment: .leading, spacing: 8) {
+                        Text("最近添加".t).tvText(.section)
                         ScrollView(.horizontal) {
-                            LazyHStack(spacing: 28) { ForEach(library.recentAlbums) { TVAlbumCard(album: $0).frame(width: 238) } }.padding(16)
+                            LazyHStack(spacing: 28) { ForEach(library.recentAlbums) { TVAlbumCard(album: $0).frame(width: 238) } }.padding(.vertical, 16)
                         }.scrollClipDisabled().focusSection()
+                        }.padding(.top, 12)
                     }
                 } else {
                     welcome
@@ -55,7 +59,7 @@ struct TVHomeView: View {
                 if library.isLoading { ProgressView("正在加载".t).padding(.vertical, 12) }
                 if let error = library.error {
                     HStack(spacing: 20) {
-                        Label(error, systemImage: "wifi.exclamationmark").font(.system(size: 22)).foregroundStyle(.secondary)
+                        Label(error, systemImage: "wifi.exclamationmark").tvText(.secondary).foregroundStyle(TVStyle.secondaryText)
                         Spacer()
                         Button("重试".t) { Task { await library.refresh() } }
                     }
@@ -69,11 +73,13 @@ struct TVHomeView: View {
         HStack(spacing: 64) {
             VStack(alignment: .leading, spacing: 20) {
                 Label(library.isDemo ? "演示资料库".t : library.client?.profile.name ?? "资料库".t, systemImage: "music.note.house")
-                    .font(.system(size: 20, weight: .medium)).foregroundStyle(TVStyle.accent)
-                Text(playback.song?.title ?? featured?.name ?? "你的音乐，你的空间。".t)
-                    .font(.system(size: 52, weight: .bold)).lineLimit(2)
-                Text(playback.song?.artist ?? featured?.displayArtist ?? "浏览自己的音乐收藏，选择歌曲开始聆听。".t)
-                    .font(.system(size: 25)).foregroundStyle(.secondary).lineLimit(2)
+                    .tvText(.caption).foregroundStyle(TVStyle.accent)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(playback.song?.title ?? featured?.name ?? "你的音乐，你的空间。".t)
+                        .tvText(.display).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    Text(playback.song?.artist ?? featured?.displayArtist ?? "浏览自己的音乐收藏，选择歌曲开始聆听。".t)
+                        .tvText(.body).foregroundStyle(TVStyle.secondaryText).lineLimit(2)
+                }
                 HStack(spacing: 22) {
                     if playback.song != nil {
                         Button { playback.resume(); openPlayer() } label: { Label("继续聆听".t, systemImage: "play.fill") }
@@ -111,13 +117,13 @@ struct TVHomeView: View {
     private var welcome: some View {
         HStack(spacing: 64) {
             VStack(alignment: .leading, spacing: 28) {
-                Text("SYNO / MUSIC").font(.system(size: 20, weight: .medium)).tracking(4).foregroundStyle(TVStyle.accent)
+                Text("SYNO / MUSIC").tvText(.caption).tracking(4).foregroundStyle(TVStyle.accent)
                 TVHeading(title: "你的音乐，你的空间。".t, subtitle: "连接自己的音乐服务器".t)
                 HStack(spacing: 24) {
                     Button("添加服务器".t) { showConnection = true }
                     Button("体验演示资料库".t) { library.useDemo(playlists: playlists) }
                 }
-                Text("Synology · Plex · Jellyfin · Emby · WebDAV · SMB").font(.system(size: 20)).foregroundStyle(.secondary)
+                Text("Synology · Plex · Jellyfin · Emby · WebDAV · SMB").tvText(.caption).foregroundStyle(TVStyle.secondaryText)
             }.frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "hifispeaker.2").font(.system(size: 150, weight: .ultraLight)).foregroundStyle(TVStyle.accent.opacity(0.8))
         }.padding(48).frame(minHeight: 480).background(TVStyle.surface, in: RoundedRectangle(cornerRadius: 24))
@@ -139,10 +145,13 @@ struct TVAlbumCard: View {
     let album: Album
     var body: some View {
         NavigationLink(value: TVRoute.album(album)) {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 18) {
                 TVArtwork(url: library.client?.albumCoverURL(album: album), title: album.name)
-                Text(album.name).font(.system(size: 23, weight: .semibold)).lineLimit(2).frame(height: 56, alignment: .topLeading)
-                Text(album.displayArtist).font(.system(size: 19)).foregroundStyle(.secondary).lineLimit(1)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(album.name).tvText(.title).lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(album.displayArtist).tvText(.secondary).foregroundStyle(TVStyle.secondaryText).lineLimit(1)
+                }.frame(maxWidth: .infinity, minHeight: 100, alignment: .topLeading)
             }.foregroundStyle(.white)
         }.buttonStyle(TVCardStyle())
     }
@@ -156,10 +165,12 @@ struct TVNavigationCard: View {
     let route: TVRoute
     var body: some View {
         NavigationLink(value: route) {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 20) {
                 Image(systemName: symbol).font(.system(size: 36, weight: .light)).foregroundStyle(TVStyle.accent)
-                Text(title).font(.system(size: 27, weight: .semibold)).lineLimit(2)
-                if !subtitle.isEmpty { Text(subtitle).font(.system(size: 20)).foregroundStyle(.secondary).lineLimit(2) }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(title).tvText(.title).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    if !subtitle.isEmpty { Text(subtitle).tvText(.secondary).foregroundStyle(TVStyle.secondaryText).lineLimit(2) }
+                }
             }.frame(maxWidth: .infinity, minHeight: 102, alignment: .leading).padding(8).foregroundStyle(.white)
         }.buttonStyle(TVCardStyle())
     }
@@ -182,7 +193,7 @@ struct TVBrowseView: View {
                     TVNavigationCard(title: "播客".t, symbol: "mic", route: .podcasts)
                     TVNavigationCard(title: "智能歌单".t, symbol: "sparkles", route: .mixes)
                 }.focusSection()
-                Text("全部专辑".t).font(.title2.bold()).padding(.top, 18)
+                Text("全部专辑".t).tvText(.section).padding(.top, 18)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 250, maximum: 350), spacing: 28)], spacing: 28) { ForEach(library.albums) { TVAlbumCard(album: $0) } }
                 if library.albums.isEmpty { TVEmptyState(title: library.isLoading ? "正在加载".t : "无歌曲".t, message: "连接自己的音乐服务器".t) }
             }.padding(.horizontal, 64).padding(.bottom, 40)
@@ -223,19 +234,19 @@ struct TVSearchView: View {
                 if busy { ProgressView("正在加载".t) }
                 if let error { TVEmptyState(title: "加载失败".t, message: error, retry: { Task { await search() } }) }
                 if !albumResults.isEmpty {
-                    Text("专辑".t).font(.system(size: 30, weight: .bold))
+                    Text("专辑".t).tvText(.section)
                     ScrollView(.horizontal) {
                         LazyHStack(spacing: 28) { ForEach(albumResults) { TVAlbumCard(album: $0).frame(width: 238) } }.padding(16)
                     }.scrollClipDisabled().focusSection()
                 }
                 if !artistResults.isEmpty {
-                    Text("艺术家".t).font(.system(size: 30, weight: .bold))
+                    Text("艺术家".t).tvText(.section)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 24), count: 3), spacing: 24) {
                         ForEach(artistResults) { artist in TVNavigationCard(title: artist.name, symbol: "music.mic", route: .artist(artist)) }
                     }.focusSection()
                 }
                 if !results.isEmpty {
-                    Text("歌曲".t).font(.system(size: 30, weight: .bold))
+                    Text("歌曲".t).tvText(.section)
                     TVSongList(songs: results)
                 } else if !busy && error == nil && albumResults.isEmpty && artistResults.isEmpty {
                     TVEmptyState(title: (searched ? "没有找到结果" : "搜索音乐库").t, message: "输入关键词，查找你的音乐。".t, symbol: "magnifyingglass")
@@ -277,16 +288,16 @@ struct TVSongList: View {
             ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
                 Button { playback.play(songs, at: index) } label: {
                     HStack(spacing: 22) {
-                        Text("\(index + 1)").font(.system(size: 19).monospacedDigit()).foregroundStyle(.secondary).frame(width: 42)
+                        Text("\(index + 1)").tvText(.caption).monospacedDigit().foregroundStyle(TVStyle.secondaryText).frame(width: 42)
                         TVArtwork(url: library.client?.songCoverURL(song: song), title: song.album ?? song.title).frame(width: 58, height: 58)
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(song.title).font(.system(size: 24, weight: .semibold)).lineLimit(2)
-                            Text(song.artist ?? "").font(.system(size: 19)).foregroundStyle(.secondary).lineLimit(1)
+                            Text(song.title).tvText(.title).lineLimit(2)
+                            Text(song.artist ?? "").tvText(.secondary).foregroundStyle(TVStyle.secondaryText).lineLimit(1)
                         }.frame(maxWidth: .infinity, alignment: .leading)
-                        Text(song.album ?? "").font(.system(size: 19)).foregroundStyle(.secondary).lineLimit(1).frame(maxWidth: 360, alignment: .leading)
+                        Text(song.album ?? "").tvText(.secondary).foregroundStyle(TVStyle.secondaryText).lineLimit(1).frame(maxWidth: 360, alignment: .leading)
                         if playlists.isFavorite(song.id) { Image(systemName: "heart.fill").foregroundStyle(TVStyle.accent) }
                         if playback.song?.id == song.id { Image(systemName: "waveform").foregroundStyle(TVStyle.accent) }
-                        Text(song.id.hasPrefix("radio:") ? "直播".t : Self.time(song.duration)).font(.system(size: 19).monospacedDigit()).frame(width: 82, alignment: .trailing)
+                        Text(song.id.hasPrefix("radio:") ? "直播".t : Self.time(song.duration)).tvText(.caption).monospacedDigit().frame(width: 82, alignment: .trailing)
                     }.foregroundStyle(.white)
                 }
                 .buttonStyle(TVSongRowStyle())

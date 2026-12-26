@@ -14,6 +14,7 @@ struct SynoMusicTVApp: App {
             TVRootView()
                 .environmentObject(library).environmentObject(playback)
                 .environmentObject(servers).environmentObject(playlists).environmentObject(language)
+                .environment(\.locale, Locale(identifier: language.current.lookupCode))
                 .preferredColorScheme(.dark).tint(TVStyle.accent)
                 .buttonStyle(TVControlStyle())
         }
@@ -30,6 +31,7 @@ enum TVStyle {
     static let accent = Color(red: 0.88, green: 0.69, blue: 0.49)
     static let background = Color(red: 0.055, green: 0.063, blue: 0.075)
     static let surface = Color.white.opacity(0.055)
+    static let secondaryText = Color.white.opacity(0.72)
     static let margin: CGFloat = 72
 }
 
@@ -136,7 +138,7 @@ struct TVControlStyle: ButtonStyle {
     /// 聚焦时使用亮底深字，未聚焦时使用轻材质与稳定文字。
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 23, weight: .semibold))
+            .tvText(.title)
             .foregroundStyle(focused ? TVStyle.background : .white)
             .padding(.horizontal, 24).padding(.vertical, 15)
             .background(focused ? Color.white : .white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
@@ -186,9 +188,9 @@ struct TVHeading: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.system(size: 44, weight: .bold)).lineLimit(2)
-            if !subtitle.isEmpty { Text(subtitle).font(.system(size: 23)).foregroundStyle(.secondary).lineLimit(2) }
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 18).padding(.bottom, 12)
+            Text(title).tvText(.page).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            if !subtitle.isEmpty { Text(subtitle).tvText(.secondary).foregroundStyle(TVStyle.secondaryText).lineLimit(2) }
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 24).padding(.bottom, 4)
     }
 }
 
@@ -202,8 +204,11 @@ struct TVEmptyState: View {
     var body: some View {
         VStack(spacing: 22) {
             Image(systemName: symbol).font(.system(size: 54, weight: .light)).foregroundStyle(TVStyle.accent)
-            Text(title).font(.title2.bold())
-            Text(message).font(.system(size: 23)).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 780)
+            VStack(spacing: 12) {
+                Text(title).tvText(.section)
+                Text(message).tvText(.body).foregroundStyle(TVStyle.secondaryText)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 700)
+            }
             if let retry { Button("重试".t, action: retry) }
         }.frame(maxWidth: .infinity, minHeight: 300).padding(36)
     }
@@ -221,8 +226,8 @@ private struct TVPlaybackDock: View {
                 HStack(spacing: 18) {
                     TVArtwork(url: playback.song.flatMap { library.client?.songCoverURL(song: $0) }, title: playback.song?.album ?? "").frame(width: 52, height: 52)
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(playback.song?.title ?? "").font(.system(size: 23, weight: .semibold)).lineLimit(1)
-                        Text(playback.song?.artist ?? "").font(.system(size: 18)).foregroundStyle(.secondary).lineLimit(1)
+                        Text(playback.song?.title ?? "").tvText(.title).lineLimit(1)
+                        Text(playback.song?.artist ?? "").tvText(.caption).foregroundStyle(TVStyle.secondaryText).lineLimit(1)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 20))
                 }.foregroundStyle(.white)

@@ -6,6 +6,12 @@ extension L10n {
     static let platformAdditions: [String: [String: String]] = {
         let languages = ["en", "zh-Hant", "ja", "ko", "de", "fr"]
         let rows: [[String]] = [
+            ["最近添加", "Recently added", "最近加入", "最近追加した項目", "최근 추가", "Zuletzt hinzugefügt", "Ajouts récents"],
+            ["播放", "Play", "播放", "再生", "재생", "Wiedergabe", "Lecture"],
+            ["服务器", "Servers", "伺服器", "サーバー", "서버", "Server", "Serveurs"],
+            ["分钟", "min", "分鐘", "分", "분", "Min.", "min"],
+            ["关闭定时", "Off", "關閉", "オフ", "끄기", "Aus", "Désactivé"],
+            ["首歌", "songs", "首歌", "曲", "곡", "Titel", "titres"],
             ["首页", "Home", "首頁", "ホーム", "홈", "Start", "Accueil"],
             ["继续聆听", "Continue listening", "繼續聆聽", "再生を続ける", "이어서 듣기", "Weiterhören", "Continuer l’écoute"],
             ["播放专辑", "Play album", "播放專輯", "アルバムを再生", "앨범 재생", "Album abspielen", "Lire l’album"],

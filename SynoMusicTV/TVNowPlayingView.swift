@@ -19,9 +19,9 @@ struct TVNowPlayingView: View {
                     Button(action: onClose) { Label("返回".t, systemImage: "chevron.down") }
                     Spacer()
                     VStack(spacing: 5) {
-                        Text("正在播放".t).font(.system(size: 21, weight: .semibold))
+                        Text("正在播放".t).tvText(.secondary)
                         Text(library.isDemo ? "演示资料库".t : library.client?.profile.name ?? "SynoMusic")
-                            .font(.system(size: 17)).foregroundStyle(.secondary)
+                            .tvText(.caption).foregroundStyle(TVStyle.secondaryText)
                     }
                     Spacer()
                     Menu {
@@ -30,21 +30,22 @@ struct TVNowPlayingView: View {
                         Menu("睡眠定时".t) {
                             Button("关闭".t) { playback.sleep(after: 0) }
                             ForEach([15, 30, 60, 90], id: \.self) { minutes in
-                                Button("\(minutes) " + "分钟".t) { playback.sleep(after: minutes) }
+                                Button(TVTextRole.quantity(minutes, unit: "分钟".t)) { playback.sleep(after: minutes) }
                             }
                         }
                     } label: { Label("更多操作".t, systemImage: "ellipsis") }
                 }
                 HStack(spacing: 72) {
-                    VStack(spacing: 23) {
+                    VStack(spacing: 20) {
                         if let song = playback.song {
                             TVArtwork(url: library.client?.songCoverURL(song: song), title: song.album ?? song.title)
                                 .frame(width: artworkSize(geometry.size), height: artworkSize(geometry.size))
                                 .shadow(color: .black.opacity(0.35), radius: 40, y: 20)
                             VStack(spacing: 8) {
-                                Text(song.title).font(.system(size: 38, weight: .bold)).lineLimit(2).multilineTextAlignment(.center)
-                                Text(song.artist ?? "").font(.system(size: 25)).foregroundStyle(.secondary).lineLimit(1)
-                            }.frame(height: 98)
+                                Text(song.title).tvText(.page).lineLimit(2).multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text(song.artist ?? "").tvText(.body).foregroundStyle(TVStyle.secondaryText).lineLimit(1)
+                            }.frame(minHeight: 96)
                         }
                         TVPlaybackTimeline()
                         HStack(spacing: 30) {
@@ -82,9 +83,9 @@ struct TVNowPlayingView: View {
                         HStack {
                             Text(playback.song?.album ?? "").lineLimit(1)
                             Spacer()
-                            if playback.sleepMinutes > 0 { Label("\(playback.sleepMinutes) " + "分钟".t, systemImage: "moon") }
-                            else { Text("\(playback.queue.count) " + "首歌".t) }
-                        }.font(.system(size: 18)).foregroundStyle(.secondary)
+                            if playback.sleepMinutes > 0 { Label(TVTextRole.quantity(playback.sleepMinutes, unit: "分钟".t), systemImage: "moon").fixedSize() }
+                            else { Text(TVTextRole.quantity(playback.queue.count, unit: "首歌".t)).monospacedDigit().fixedSize() }
+                        }.tvText(.caption).foregroundStyle(TVStyle.secondaryText)
                     }.padding(28).frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(.black.opacity(0.14), in: RoundedRectangle(cornerRadius: 24))
                 }.frame(maxHeight: .infinity)
@@ -111,7 +112,7 @@ struct TVNowPlayingView: View {
     }
 
     /// 封面按可用高度收缩，长歌名与控制区不会被挤出 1080p 画面。
-    private func artworkSize(_ size: CGSize) -> CGFloat { min(400, max(230, size.height * 0.37)) }
+    private func artworkSize(_ size: CGSize) -> CGFloat { min(360, max(220, size.height * 0.33)) }
 
     /// 辅助开关保留文字与状态播报，收藏不再只藏在长按菜单里。
     private func accessory(_ symbol: String, title: String, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -128,13 +129,13 @@ struct TVNowPlayingView: View {
                     ForEach(Array(playback.queue.enumerated()), id: \.offset) { index, song in
                         Button { playback.load(at: index) } label: {
                             HStack(spacing: 16) {
-                                Text(index == playback.index ? "♫" : "\(index + 1)")
+                                Text(index == playback.index ? "♫" : "\(index + 1)").tvText(.caption).monospacedDigit()
                                     .foregroundStyle(index == playback.index ? TVStyle.accent : .secondary).frame(width: 30)
                                 VStack(alignment: .leading, spacing: 7) {
-                                    Text(song.title).font(.system(size: 24, weight: .semibold)).lineLimit(2)
-                                    Text(song.artist ?? "").font(.system(size: 19)).foregroundStyle(.secondary).lineLimit(1)
+                                    Text(song.title).tvText(.title).lineLimit(2)
+                                    Text(song.artist ?? "").tvText(.secondary).foregroundStyle(TVStyle.secondaryText).lineLimit(1)
                                 }.frame(maxWidth: .infinity, alignment: .leading)
-                                Text(TVSongList.time(song.duration)).font(.system(size: 18).monospacedDigit()).foregroundStyle(.secondary)
+                                Text(TVSongList.time(song.duration)).tvText(.caption).monospacedDigit().foregroundStyle(TVStyle.secondaryText)
                             }.foregroundStyle(.white)
                         }.buttonStyle(TVSongRowStyle()).id(index)
                             .contextMenu { Button("从队列移除".t) { playback.remove(at: index) } }
@@ -186,9 +187,9 @@ private struct TVPlaybackTimeline: View {
                     Text(TVSongList.time(playback.position))
                     Spacer()
                     Text(playback.song?.id.hasPrefix("radio:") == true ? "直播".t : seekable ? "−" + TVSongList.time(max(0, playback.duration - playback.position)) : "–:––")
-                }.font(.system(size: 19).monospacedDigit()).foregroundStyle(.secondary)
+                }.tvText(.caption).monospacedDigit().foregroundStyle(TVStyle.secondaryText)
                 Text(focused ? "按左右键调整播放进度".t : " ")
-                    .font(.system(size: 17)).foregroundStyle(.secondary).lineLimit(1)
+                    .tvText(.caption).foregroundStyle(TVStyle.secondaryText).lineLimit(1)
             }.padding(.vertical, 12).padding(.horizontal, 10).accessibilityHidden(true)
             TVTimelineInput(enabled: seekable, value: TVSongList.time(playback.position) + " / " + TVSongList.time(playback.duration), focused: $focused,
                             seek: { playback.seek(playback.position + $0) }, toggle: playback.toggle)
@@ -282,8 +283,9 @@ private struct TVLyricsView: View {
                             ForEach(Array(playback.lyrics.enumerated()), id: \.offset) { index, line in
                                 Button { if line.timestamp >= 0 { playback.seek(line.timestamp) } } label: {
                                     Text(line.text.isEmpty ? "♪" : line.text)
-                                        .font(.system(size: 34, weight: index == playback.currentLyric ? .bold : .medium))
-                                        .foregroundStyle(index == playback.currentLyric ? .white : .white.opacity(0.58))
+                                        .tvText(.section).lineSpacing(8)
+                                        .foregroundStyle(index == playback.currentLyric ? .white : TVStyle.secondaryText)
+                                        .fixedSize(horizontal: false, vertical: true)
                                         .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                                 }.buttonStyle(TVSongRowStyle()).focused($focusedLine, equals: index).id(index)
                             }
